@@ -45,6 +45,12 @@ def track_message(core: Core, msg) -> None:
                     (chat_id, msg.message_id, u.id, t))
     if msg.message_id % 50 == 0:
         core.db.execute("DELETE FROM msgs WHERE chat_id=? AND message_id<?", (chat_id, msg.message_id - 5000))
+    # автор сообщения, на которое ответили, — тоже участник чата (так находятся «молчуны»)
+    rt = msg.reply_to_message
+    if rt and rt.from_user and not rt.from_user.is_bot and rt.from_user.id != u.id and not rt.forum_topic_created:
+        core.reg_user(rt.from_user)
+        core.db.execute("INSERT OR IGNORE INTO members(chat_id,user_id,first_seen,last_seen,msg_count,joined_at)"
+                        " VALUES(?,?,?,?,0,?)", (chat_id, rt.from_user.id, t, t, t))
 
 
 # ---------------------------------------------------------------- защита чата
@@ -105,6 +111,13 @@ async def on_group_message(msg: Message, bot: Bot, core: Core):
     # служебные «вошёл / вышел»: не статистика и не команды
     if msg.new_chat_members or msg.left_chat_member:
         core.ensure_chat(msg.chat.id, msg.chat.title or "")
+        # учёт участников по служебным сообщениям — работает и тогда, когда Telegram не шлёт chat_member
+        inviter = msg.from_user.id if msg.from_user else None
+        for nu in msg.new_chat_members or []:
+            core.upsert_member(msg.chat.id, nu, joined=True, invited_by=inviter if inviter != nu.id else None)
+        if msg.left_chat_member:
+            core.reg_user(msg.left_chat_member)
+            core.mark_left(msg.chat.id, msg.left_chat_member.id)
         if core.get(msg.chat.id, "delete_service"):
             await core._tg(msg.delete())
         return
@@ -133,7 +146,7 @@ async def on_my_status(upd: ChatMemberUpdated, core: Core):
         return
     if upd.new_chat_member.status in JOINED:
         core.ensure_chat(upd.chat.id, upd.chat.title or "")
-        await core.sync_admins(upd.chat.id)
+        await core.sync_members(upd.chat.id, limit=0)      # админы чата попадают в список сразу
         if upd.new_chat_member.status != "administrator":
             await core._tg(upd.bot.send_message(
                 upd.chat.id, "Привет! Сделайте меня администратором (с правами на удаление сообщений, блокировку "
@@ -158,6 +171,8 @@ async def on_member_update(upd: ChatMemberUpdated, core: Core):
         await on_join(core, bot, upd, user)
     elif was_in and not is_in:
         await on_leave(core, bot, upd, user, kicked=(new == "kicked" or upd.from_user.id != user.id))
+    elif is_in:
+        core.upsert_member(chat_id, user)      # уже внутри (смена прав/статуса): гарантируем запись в списке
 
 
 async def on_join(core: Core, bot: Bot, upd, user):
@@ -254,7 +269,7 @@ async def maintenance_loop(core: Core, bot: Bot):
             tick += 1
             if tick % 120 == 0:  # раз в час
                 for r in core.db.query("SELECT chat_id FROM chats WHERE active=1"):
-                    await core.sync_admins(r["chat_id"])
+                    await core.sync_members(r["chat_id"], limit=100)   # админы + число участников + проверка статусов
                     secs = core.get(r["chat_id"], "autokick_silent_secs")
                     if secs > 0:
                         ids = core.inactive_ids(r["chat_id"], only_silent=True, period=secs)
