@@ -3,50 +3,135 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f39c12">
 <title>CRYMODER — панель</title>
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#1b1f27;--mute:#697386;--line:#e3e6ec;--acc:#2f6bff;--acc-ink:#fff;--bad:#d4303f;--ok:#1f9d5b;--warn:#c27a00;--chip:#eef1f6}
-@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#8d97a8;--line:#2b3240;--acc:#5b8cff;--acc-ink:#0b1020;--bad:#ff6b78;--ok:#43c985;--warn:#f0b24a;--chip:#252c39}}
+:root{color-scheme:dark;--bg:#121212;--side:#181818;--card:#1e1e1e;--card2:#262626;--ink:#f1f1f1;--mute:#9a9a9a;--line:#2c2c2c;--acc:#f39c12;--acc2:#ffb347;--acc-ink:#1a1100;--acc-soft:rgba(243,156,18,.14);--bad:#ef5350;--ok:#4caf50;--warn:#ffb300;--r:10px;--sw:264px}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-header h1{font-size:17px;margin:0;font-weight:650}
-header .sp{flex:1}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Roboto,"Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--acc)}
 select,input,button,textarea{font:inherit;color:inherit}
-select,input[type=text],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
-button{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
-button:hover{border-color:var(--acc)}
-button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
-button.dng{color:var(--bad)}
-button:disabled{opacity:.5;cursor:default}
-nav{display:flex;gap:4px;padding:8px 16px 0;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
-nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 12px;white-space:nowrap}
-nav button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:600}
-main{max-width:1100px;margin:0 auto;padding:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.stat b{display:block;font-size:26px;font-weight:650}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* каркас */
+#shell{display:flex;min-height:100%}
+aside{width:var(--sw);background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:30;transition:transform .2s}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 20px;font-size:18px;font-weight:700;letter-spacing:.02em}
+.brand svg{width:28px;height:28px;stroke:var(--acc);stroke-width:2}
+.brand small{font-weight:400;color:var(--mute);font-size:11px;margin-left:auto}
+.guild{position:relative;margin:4px 14px 10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.guild:hover{border-color:var(--acc)}
+.guild select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.guild b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.guild span{color:var(--mute);font-size:12px}
+.guild .chev{margin-left:auto;color:var(--mute)}
+.ava{width:36px;height:36px;border-radius:50%;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:700;flex:none}
+.ava.sm{width:30px;height:30px;font-size:12px}
+nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
+nav h4{margin:14px 10px 6px;font-size:12px;font-weight:500;color:var(--mute)}
+nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;color:#d4d4d4;text-decoration:none;cursor:pointer;border-left:3px solid transparent}
+nav a:hover{background:var(--card)}
+nav a.on{background:var(--acc-soft);color:var(--acc);border-left-color:var(--acc);font-weight:500}
+.me{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
+.me div{min-width:0;flex:1}
+.me b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me span{color:var(--mute);font-size:12px}
+.me button{background:none;border:0;color:var(--mute);cursor:pointer;padding:6px;border-radius:8px}
+.me button:hover{color:var(--bad);background:var(--card)}
+#wrap{margin-left:var(--sw);flex:1;min-width:0}
+#top{display:none;align-items:center;gap:12px;padding:10px 14px;background:var(--side);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+#top button{background:none;border:0;padding:6px;cursor:pointer}
+main{max-width:1180px;margin:0 auto;padding:26px 28px 60px}
+.ph{margin-bottom:20px}
+.ph h1{margin:0;font-size:26px;font-weight:600}
+.ph p{margin:4px 0 0;color:var(--mute)}
+#scrim{display:none}
+
+/* компоненты */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card+.card{margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:14px}
+.stat{display:flex;gap:14px;align-items:center}
+.stat .ico{width:44px;height:44px;border-radius:10px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;flex:none}
+.stat .ico.bad{background:rgba(239,83,80,.14);color:var(--bad)}
+.stat .ico.warn{background:rgba(255,179,0,.14);color:var(--warn)}
+.stat .ico.ok{background:rgba(76,175,80,.14);color:var(--ok)}
+.stat b{display:block;font-size:24px;font-weight:600;line-height:1.1}
 .stat span{color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.two .card+.card{margin-top:0}
+.card h3{margin:0 0 12px;font-size:15px;font-weight:600}
+button{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+button.pri:hover{background:var(--acc2)}
+button.dng{color:var(--bad)}button.dng:hover{border-color:var(--bad)}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=number],select,textarea{background:#161616;border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:0}
 table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
-.tablewrap{overflow-x:auto}
-.chip{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 9px;font-size:12px;margin-right:4px}
-.chip.bad{color:var(--bad)}.chip.warn{color:var(--warn)}.chip.ok{color:var(--ok)}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+.tablewrap{overflow-x:auto;padding:4px 8px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--card2);border-radius:999px;padding:2px 10px;font-size:12px;margin-right:4px}
+.chip.bad{color:var(--bad)}.chip.warn{color:var(--warn)}.chip.ok{color:var(--ok)}.chip.acc{color:var(--acc);background:var(--acc-soft)}
+.fchip{border-radius:999px;padding:5px 14px}
+.fchip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.row.tight{margin-bottom:0}
+.grow{flex:1;min-width:200px}
 .mute{color:var(--mute)}
-.set{display:grid;grid-template-columns:1fr minmax(160px,260px);gap:10px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.set small{display:block;color:var(--mute)}
-.sect{margin:18px 0 6px;font-weight:650}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;z-index:20}
+.who{display:flex;align-items:center;gap:10px}
+.sect{margin:22px 0 10px;font-weight:600;font-size:15px}
+.empty{padding:34px;text-align:center;color:var(--mute)}
+.note{background:var(--acc-soft);border:1px solid rgba(243,156,18,.35);border-radius:var(--r);padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.note span{flex:1;min-width:220px}
+
+/* график */
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px;min-width:0}
+.bars i{display:block;width:100%;max-width:34px;background:linear-gradient(180deg,var(--acc2),var(--acc));border-radius:5px 5px 0 0;min-height:2px}
+.bars small{color:var(--mute);font-size:11px}
+.top li{display:flex;align-items:center;gap:10px;padding:7px 0;list-style:none}
+.top{margin:0;padding:0}
+.top .bar{flex:1;height:4px;background:var(--card2);border-radius:4px;overflow:hidden}
+.top .bar i{display:block;height:100%;background:var(--acc)}
+.top b{min-width:34px;text-align:right}
+
+/* настройки */
+.sgroup{margin-bottom:14px}
+.set{display:grid;grid-template-columns:1fr minmax(150px,280px);gap:10px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set small{display:block;color:var(--mute);font-size:12px}
+.set .c{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.set textarea{width:100%}
+.sw{appearance:none;width:42px;height:24px;border-radius:12px;background:#3a3a3a;position:relative;cursor:pointer;border:0;padding:0;transition:background .15s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfcfcf;transition:transform .15s,background .15s}
+.sw:checked{background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
+.sw:checked::after{transform:translateX(18px);background:var(--acc)}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--acc);color:var(--acc-ink);font-weight:500;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;z-index:60}
 #toast.show{opacity:1}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;width:min(420px,92vw)}
-dialog::backdrop{background:rgba(0,0,0,.45)}
-dialog label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
+#toast.err{background:var(--bad);color:#fff}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(430px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:block;margin:12px 0 4px;color:var(--mute);font-size:13px}
 dialog input,dialog select,dialog textarea{width:100%}
-.empty{padding:28px;text-align:center;color:var(--mute)}
-.login{max-width:420px;margin:12vh auto;text-align:center}
-@media(max-width:640px){.set{grid-template-columns:1fr}}
+.login{max-width:440px;margin:14vh auto;text-align:center;padding:30px}
+.login svg{width:54px;height:54px;stroke:var(--acc);stroke-width:1.6;margin-bottom:8px}
+@media(max-width:900px){
+ aside{transform:translateX(-100%)}
+ body.nav aside{transform:none;box-shadow:0 0 40px rgba(0,0,0,.6)}
+ body.nav #scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25}
+ #wrap{margin-left:0}#top{display:flex}
+ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}
+ .set{grid-template-columns:1fr}.set .c{justify-content:flex-start}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -57,9 +142,12 @@ dialog input,dialog select,dialog textarea{width:100%}
 const RANKS=["участник","мл. модератор","ст. модератор","мл. администратор","ст. администратор","создатель"];
 const $=(s,e=document)=>e.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={me:null,chat:null,tab:"overview",q:"",page:0};
+const S={me:null,chat:null,tab:"overview",q:"",page:0,flt:"all",sort:"rank"};
 const fmt=t=>t?new Date(t*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 const until=t=>(!t||t<0)?"навсегда":"до "+fmt(t);
+const P={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",users:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",ban:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",broom:"M14 4l6 6-8 8-6-6zM4 20l4-4",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",cog:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z",key:"M15 7a4 4 0 1 1-3.9 5H4v3h3v-2h2v-1h2.1A4 4 0 0 1 15 7z",server:"M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",msg:"M4 5h16v11H9l-5 4z",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",warn:"M12 3l10 18H2zM12 10v5M12 18h.01",mute:"M11 5L6 9H3v6h3l5 4zM17 9l4 6M21 9l-4 6",menu:"M4 6h16M4 12h16M4 18h16",chev:"M7 10l5 5 5-5",plus:"M12 5v14M5 12h14",star:"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z",enter:"M15 3h4v18h-4M10 8l4 4-4 4M14 12H3"};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24"><path d="${P[n]||""}"/></svg>`;
+const init=s=>esc(([...String(s||"?").replace(/^@/,"").trim()][0]||"?").toUpperCase());
 
 async function api(path,body){
   const r=await fetch("/api"+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -68,10 +156,10 @@ async function api(path,body){
   if(!r.ok)throw new Error(d.detail||d.error||("Ошибка "+r.status));
   return d;
 }
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),3500)}
+function toast(t,err){const e=$("#toast");e.textContent=t;e.classList.toggle("err",!!err);e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),3800)}
 async function run(path,body,reload=true){
-  try{const d=await api(path,body);toast(d.text||"Готово");if(reload)await show();return d}
-  catch(e){if(e.message!=="auth")toast("⚠ "+e.message)}
+  try{const d=await api(path,body);toast(d.text||"Готово",d.ok===false);if(reload)await show();return d}
+  catch(e){if(e.message!=="auth")toast(e.message,true)}
 }
 function ask(title,fields,ok="Применить"){
   return new Promise(res=>{
@@ -79,63 +167,87 @@ function ask(title,fields,ok="Применить"){
     d.innerHTML=`<form method="dialog"><h3 style="margin:0 0 6px">${esc(title)}</h3>${fields.map(f=>`<label>${esc(f.label)}</label>`+
       (f.type==="select"?`<select name="${f.name}">${f.options.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`
       :`<input type="text" name="${f.name}" placeholder="${esc(f.ph||"")}" value="${esc(f.value||"")}">`)).join("")}
-      <div class="row" style="margin:16px 0 0;justify-content:flex-end"><button value="x" type="button" id="cx">Отмена</button><button class="pri" value="ok">${ok}</button></div></form>`;
+      <div class="row" style="margin:18px 0 0;justify-content:flex-end"><button value="x" type="button" id="cx">Отмена</button><button class="pri" value="ok">${ok}</button></div></form>`;
     $("#cx",d).onclick=()=>d.close();
     d.onclose=()=>{if(d.returnValue==="ok"){const o={};fields.forEach(f=>o[f.name]=d.querySelector(`[name=${f.name}]`).value);res(o)}else res(null)};
     d.returnValue="";d.showModal();
   });
 }
-const TABS=[["overview","Обзор"],["members","Участники"],["punish","Наказания"],["staff","Модераторы"],["clean","Чистка"],["settings","Настройки"],["access","Доступ команд"],["audit","Журнал"]];
+
+const NAV=[["Сервер",[["overview","Обзор","home"],["members","Участники","users"]]],
+ ["Модерация",[["punish","Наказания","ban"],["staff","Модераторы","shield"],["clean","Чистка","broom"],["audit","Журнал","list"]]],
+ ["Настройки",[["settings","Настройки чата","cog"],["access","Доступ команд","key"]]]];
+const TITLES={overview:["Обзор","Состояние чата за последние дни"],members:["Участники","Все, кого бот видит в чате"],punish:["Наказания","Баны, муты и предупреждения"],staff:["Модераторы","Кто и с каким рангом управляет чатом"],clean:["Чистка","Исключение неактивных и подозрительных участников"],audit:["Журнал","Последние действия в этом чате"],settings:["Настройки чата","Автомодерация, капча, предупреждения и тексты"],access:["Доступ команд","Минимальный ранг для каждой команды"],admin:["Админка сервера","Все чаты этого экземпляра бота"]};
 const ADMIN_TABS=[["ov","Сервер"],["chats","Все чаты"],["users","Пользователи"],["admins","Администраторы"],["log","Общий журнал"],["bc","Рассылка"]];
-const tabs=()=>S.me&&S.me.is_super?[...TABS,["admin","⚙ Админка"]]:TABS;
 
 async function boot(){
   try{S.me=await api("/me");if(!S.chat&&S.me.chats.length)S.chat=S.me.chats[0].chat_id}catch(e){S.me=null}
   render();
 }
 function render(){
-  const app=$("#app");
-  if(!S.me){app.innerHTML=`<div class="login card"><h2>CRYMODER</h2><p class="mute">Вход только через бота. Напишите ему в личные сообщения слово <b>панель</b> — он пришлёт одноразовую ссылку.</p></div>`;return}
-  const sup=S.me.is_super;
-  if(!S.me.chats.length&&!sup){app.innerHTML=`<header><h1>CRYMODER</h1><span class="sp"></span><span>${esc(S.me.name)}</span></header><main><div class="card empty">У вас нет чатов, где вы модератор. Добавьте бота в чат и получите ранг командой «+модер».</div></main>`;return}
-  if(!S.me.chats.length)S.tab="admin";
-  const tb=sup?tabs().filter(t=>S.me.chats.length||t[0]==="admin"):TABS;
-  app.innerHTML=`<header><h1>CRYMODER</h1>
-    ${S.me.chats.length?`<select id="chatsel">${S.me.chats.map(c=>`<option value="${c.chat_id}" ${c.chat_id==S.chat?"selected":""}>${esc(c.title||c.chat_id)} · ${c.rank} ранг</option>`).join("")}</select>`:""}
-    <span class="sp"></span><span class="mute">${esc(S.me.name)} · v${esc(S.me.version||"")}</span><button id="out">Выйти</button></header>
-    <nav>${tb.map(t=>`<button data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${t[1]}</button>`).join("")}</nav><main id="view"></main>`;
-  if($("#chatsel"))$("#chatsel").onchange=e=>{S.chat=+e.target.value;S.page=0;S.q="";show()};
-  $("#out").onclick=async()=>{await api("/logout",{});S.me=null;render()};
-  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.page=0;render();show()});
+  const app=$("#app");document.body.classList.remove("nav");
+  if(!S.me){app.innerHTML=`<div class="login card"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${P.shield}"/></svg><h2 style="margin:0 0 8px">CRYMODER</h2><p class="mute">Вход только через бота. Напишите ему в личные сообщения слово <b>панель</b>, и он пришлёт одноразовую ссылку.</p></div>`;return}
+  const sup=S.me.is_super,has=S.me.chats.length>0;
+  if(!has&&!sup){app.innerHTML=`<div class="login card"><h2>Нет доступных чатов</h2><p class="mute">Панель показывает чаты, где вы модератор. Добавьте бота в чат и получите ранг командой «+модер».</p><button id="out">Выйти</button></div>`;$("#out").onclick=logout;return}
+  if(!has)S.tab="admin";
+  const groups=has?[...NAV]:[];
+  if(sup)groups.push(["Сервер бота",[["admin","Админка","server"]]]);
+  const cur=S.me.chats.find(c=>c.chat_id==S.chat);
+  app.innerHTML=`<div id="shell"><aside>
+   <div class="brand">${ic("shield")}CRYMODER<small>v${esc(S.me.version||"")}</small></div>
+   ${has?`<label class="guild"><div class="ava">${init(cur&&cur.title)}</div><div style="min-width:0"><b>${esc(cur?cur.title||cur.chat_id:"Чат")}</b><span>${cur?cur.rank+" ранг":""}</span></div><span class="chev">${ic("chev")}</span>
+   <select id="chatsel" aria-label="Выбор чата">${S.me.chats.map(c=>`<option value="${c.chat_id}" ${c.chat_id==S.chat?"selected":""}>${esc(c.title||c.chat_id)} · ${c.rank} ранг</option>`).join("")}</select></label>`:""}
+   <nav>${groups.map(g=>`<h4>${g[0]}</h4>`+g[1].map(t=>`<a href="#" data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${ic(t[2])}${t[1]}</a>`).join("")).join("")}</nav>
+   <div class="me"><div class="ava sm">${init(S.me.name)}</div><div><b>${esc(S.me.name)}</b><span>${S.me.is_owner?"владелец":S.me.is_super?"админ панели":"модератор"}</span></div><button id="out" title="Выйти" aria-label="Выйти">${ic("out")}</button></div>
+  </aside><div id="scrim"></div><div id="wrap"><div id="top"><button id="burger" aria-label="Меню">${ic("menu")}</button><b>CRYMODER</b></div><main><div class="ph"><h1 id="h1"></h1><p id="h1s"></p></div><div id="view"></div></main></div></div>`;
+  if($("#chatsel"))$("#chatsel").onchange=e=>{S.chat=+e.target.value;S.page=0;S.q="";S.flt="all";render()};
+  $("#out").onclick=logout;
+  $("#burger").onclick=()=>document.body.classList.toggle("nav");$("#scrim").onclick=()=>document.body.classList.remove("nav");
+  document.querySelectorAll("nav a").forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.t;S.page=0;render()});
+  const t=TITLES[S.tab]||["",""];$("#h1").textContent=t[0];$("#h1s").textContent=t[1];
   show();
 }
+async function logout(){try{await api("/logout",{})}catch(e){}S.me=null;render()}
 async function show(){
   const v=$("#view");if(!v||(!S.chat&&S.tab!=="admin"))return;
   try{await VIEWS[S.tab](v)}catch(e){if(e.message!=="auth")v.innerHTML=`<div class="card empty">${esc(e.message)}</div>`}
 }
-const rankBadge=r=>r?`<span class="chip ok">${RANKS[r]} (${r})</span>`:"";
+const rankBadge=r=>r?`<span class="chip ok">${ic("star").replace('class="ic"','class="ic" style="width:12px;height:12px"')}${RANKS[r]} (${r})</span>`:"";
+const stat=(n,l,i,c="")=>`<div class="card stat"><div class="ico ${c}">${ic(i)}</div><div><b>${n}</b><span>${l}</span></div></div>`;
+const personCell=m=>`<div class="who"><div class="ava sm">${init(m.name)}</div><div><b>${esc(m.name)}</b>${m.is_bot?` <span class="chip">бот</span>`:""}${m.username?` <span class="mute">@${esc(m.username)}</span>`:""}<br><span class="mute">${m.user_id}</span></div></div>`;
+
 const VIEWS={
 async overview(v){
-  const o=await api(`/chats/${S.chat}/overview`);
-  v.innerHTML=`<div class="grid">
-  ${[["Участников",o.members],["Сообщений сегодня",o.msgs_today],["За 7 дней",o.msgs_week],["Модераторов",o.staff],["Банов",o.bans],["Мутов",o.mutes],["Предупреждений",o.warns]].map(x=>`<div class="card stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
-  <div class="card"><div class="row"><b>${esc(o.title)}</b><span class="chip">код: ${esc(o.code)}</span><span class="chip">ваш ранг: ${o.my_rank}</span></div>
-  <div class="row"><span>Чат сейчас: <b>${o.chat_open?"открыт":"закрыт"}</b></span>
-  <button id="tog">${o.chat_open?"🔒 Закрыть чат":"🔓 Открыть чат"}</button>
-  <button id="am" class="dng">🕊 Амнистия (снять все баны)</button></div></div>`;
+  const [o,st]=await Promise.all([api(`/chats/${S.chat}/overview`),api(`/chats/${S.chat}/stats`)]);
+  const mx=Math.max(1,...st.activity.map(a=>a.msgs)),topmax=Math.max(1,...st.top.map(t=>t.msgs));
+  const gap=o.tg_members&&o.tg_members>o.members+2;
+  v.innerHTML=(gap?`<div class="note">${ic("users")}<span>Бот знает <b>${o.members}</b> из <b>${o.tg_members}</b> участников. Telegram не отдаёт полный список: остальные появятся, когда напишут или вступят.</span><button id="sync" class="pri">${ic("refresh")}Обновить список</button></div>`:"")+
+  `<div class="grid">${stat(o.members+(o.tg_members?` <small class="mute" style="font-size:13px;font-weight:400">из ${o.tg_members}</small>`:""),"Участников","users")}${stat(o.msgs_today,"Сообщений сегодня","msg")}${stat(o.msgs_week,"Сообщений за 7 дней","msg")}${stat(o.staff,"Модераторов","shield","ok")}${stat(o.bans,"Банов","ban","bad")}${stat(o.mutes,"Мутов","mute","warn")}${stat(o.warns,"Предупреждений","warn","warn")}${stat(`+${st.flow.joined} / −${st.flow.left}`,"Вошли / вышли за 7 дней","enter")}</div>
+  <div class="two"><div class="card"><h3>Сообщения за 14 дней</h3><div class="bars">${st.activity.map(a=>`<div title="${a.day}: ${a.msgs}"><i style="height:${Math.round(a.msgs/mx*100)}%"></i><small>${a.day.slice(8)}</small></div>`).join("")}</div></div>
+  <div class="card"><h3>Самые активные за неделю</h3>${st.top.length?`<ul class="top">${st.top.map(t=>`<li><div class="ava sm">${init(t.name)}</div><div style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</div><div class="bar"><i style="width:${Math.round(t.msgs/topmax*100)}%"></i></div><b>${t.msgs}</b></li>`).join("")}</ul>`:`<div class="empty">Пока нет сообщений</div>`}</div></div>
+  <div class="card"><div class="row"><b style="font-size:16px">${esc(o.title)}</b><span class="chip">код: ${esc(o.code)}</span><span class="chip acc">ваш ранг: ${o.my_rank}</span></div>
+  <div class="row tight"><span>Чат сейчас: <b>${o.chat_open?"открыт":"закрыт"}</b></span><button id="tog">${o.chat_open?"Закрыть чат":"Открыть чат"}</button><button id="am" class="dng">Амнистия: снять все баны</button><button id="sync2">${ic("refresh")}Обновить участников</button></div></div>`;
   $("#tog").onclick=()=>run(`/chats/${S.chat}/chat_open`,{open:!o.chat_open});
   $("#am").onclick=()=>confirm("Разблокировать всех из банлиста?")&&run(`/chats/${S.chat}/amnesty`,{});
+  for(const id of ["#sync","#sync2"])if($(id))$(id).onclick=e=>syncMembers(e.currentTarget);
 },
 async members(v){
-  const d=await api(`/chats/${S.chat}/members?q=${encodeURIComponent(S.q)}&page=${S.page}`);
-  v.innerHTML=`<div class="row"><input id="q" type="text" placeholder="Поиск: имя, @ник или ID" value="${esc(S.q)}" style="flex:1;min-width:200px"><button id="go" class="pri">Найти</button><span class="mute">Всего: ${d.total}</span></div>
-  <div class="card tablewrap"><table><thead><tr><th>Участник</th><th>Сообщ.</th><th>Был(а)</th><th>Статус</th><th></th></tr></thead><tbody>
-  ${d.items.map(m=>`<tr><td><b>${esc(m.name)}</b>${m.username?` <span class="mute">@${esc(m.username)}</span>`:""}<br><span class="mute">${m.user_id}</span></td><td>${m.msgs}</td><td>${fmt(m.last_seen)}</td>
-  <td>${rankBadge(m.rank)}${m.warns?`<span class="chip warn">⚠ ${m.warns}</span>`:""}${m.muted?`<span class="chip bad">🔇 мут</span>`:""}</td>
-  <td style="white-space:nowrap"><button data-u="${m.user_id}" data-n="${esc(m.name)}">Действия</button></td></tr>`).join("")||`<tr><td colspan=5 class="empty">Никого не найдено</td></tr>`}
+  const d=await api(`/chats/${S.chat}/members?q=${encodeURIComponent(S.q)}&page=${S.page}&flt=${S.flt}&sort=${S.sort}`);
+  const F=[["all","Все"],["staff","Модераторы"],["warned","С варнами"],["muted","В муте"],["silent","Молчуны"],["bots","Боты"]];
+  v.innerHTML=`<div class="row"><input id="q" type="text" placeholder="Поиск: имя, @ник или ID" value="${esc(S.q)}" class="grow"><button id="go" class="pri">Найти</button>
+  <select id="sort" aria-label="Сортировка">${[["rank","По рангу"],["msgs","По сообщениям"],["seen","По активности"],["joined","По дате входа"],["name","По имени"]].map(s=>`<option value="${s[0]}" ${S.sort===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select>
+  <button id="sync">${ic("refresh")}Обновить список</button></div>
+  <div class="row">${F.map(f=>`<button class="fchip ${S.flt===f[0]?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("")}<span class="mute" style="margin-left:auto">Найдено: ${d.total}</span></div>
+  <div class="card tablewrap"><table><thead><tr><th>Участник</th><th>Сообщений</th><th>Последняя активность</th><th>Статус</th><th></th></tr></thead><tbody>
+  ${d.items.map(m=>`<tr><td>${personCell(m)}</td><td>${m.msgs}</td><td>${fmt(m.last_seen)}</td>
+  <td>${rankBadge(m.rank)}${m.warns?`<span class="chip warn">${m.warns} вн.</span>`:""}${m.muted?`<span class="chip bad">мут</span>`:""}</td>
+  <td style="text-align:right"><button data-u="${m.user_id}" data-n="${esc(m.name)}">Действия</button></td></tr>`).join("")||`<tr><td colspan=5 class="empty">Никого не найдено. Нажмите «Обновить список», чтобы подтянуть администраторов из Telegram.</td></tr>`}
   </tbody></table></div>
-  <div class="row" style="margin-top:12px"><button id="pv" ${S.page?"":"disabled"}>← Назад</button><button id="nx" ${(S.page+1)*50<d.total?"":"disabled"}>Вперёд →</button></div>`;
+  <div class="row" style="margin-top:14px"><button id="pv" ${S.page?"":"disabled"}>← Назад</button><button id="nx" ${(S.page+1)*50<d.total?"":"disabled"}>Вперёд →</button></div>`;
   const go=()=>{S.q=$("#q").value;S.page=0;show()};$("#go").onclick=go;$("#q").onkeydown=e=>e.key==="Enter"&&go();
+  $("#sort").onchange=e=>{S.sort=e.target.value;S.page=0;show()};
+  v.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{S.flt=b.dataset.f;S.page=0;show()});
+  $("#sync").onclick=e=>syncMembers(e.currentTarget);
   $("#pv").onclick=()=>{S.page--;show()};$("#nx").onclick=()=>{S.page++;show()};
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>userActions(+b.dataset.u,b.dataset.n));
 },
@@ -143,41 +255,46 @@ async punish(v){
   const d=await api(`/chats/${S.chat}/punishments`);
   const tb=(rows,cols,empty)=>rows.length?`<div class="card tablewrap"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<div class="card empty">${empty}</div>`;
   const base=[["Кто",r=>`<b>${esc(r.name)}</b><br><span class="mute">${r.user_id}</span>`],["Причина",r=>esc(r.reason||"—")],["Выдал",r=>esc(r.by_name)]];
-  v.innerHTML=`<div class="sect">🚫 Баны (${d.bans.length})</div>`+tb(d.bans,[...base,["Срок",r=>until(r.until)],["",r=>`<button data-a="unban" data-u="${r.user_id}">Разбанить</button>`]],"Банлист пуст")
-  +`<div class="sect">🔇 Муты (${d.mutes.length})</div>`+tb(d.mutes,[...base,["Срок",r=>until(r.until)],["",r=>`<button data-a="unmute" data-u="${r.user_id}">Снять мут</button>`]],"Замутенных нет")
-  +`<div class="sect">⚠️ Предупреждения (${d.warns.length})</div>`+tb(d.warns,[...base,["Выдано",r=>fmt(r.created_at)],["Истекает",r=>r.expires_at?fmt(r.expires_at):"бессрочно"],["",r=>`<button data-a="unwarn" data-u="${r.user_id}">Снять</button>`]],"Предупреждений нет");
+  v.innerHTML=`<div class="sect" style="margin-top:0">Баны (${d.bans.length})</div>`+tb(d.bans,[...base,["Срок",r=>until(r.until)],["",r=>`<button data-a="unban" data-u="${r.user_id}">Разбанить</button>`]],"Банлист пуст")
+  +`<div class="sect">Муты (${d.mutes.length})</div>`+tb(d.mutes,[...base,["Срок",r=>until(r.until)],["",r=>`<button data-a="unmute" data-u="${r.user_id}">Снять мут</button>`]],"Замученных нет")
+  +`<div class="sect">Предупреждения (${d.warns.length})</div>`+tb(d.warns,[...base,["Выдано",r=>fmt(r.created_at)],["Истекает",r=>r.expires_at?fmt(r.expires_at):"бессрочно"],["",r=>`<button data-a="unwarn" data-u="${r.user_id}">Снять</button>`]],"Предупреждений нет");
   v.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>run(`/chats/${S.chat}/action`,{action:b.dataset.a,user_id:+b.dataset.u}));
 },
 async staff(v){
   const d=await api(`/chats/${S.chat}/staff`);
-  v.innerHTML=`<div class="row"><button id="add" class="pri">+ Назначить модератора</button></div><div class="card tablewrap"><table><thead><tr><th>Модератор</th><th>Ранг</th><th>Назначил</th><th>Когда</th><th></th></tr></thead><tbody>
-  ${d.map(s=>`<tr><td><b>${esc(s.name)}</b><br><span class="mute">${s.user_id}</span></td><td>${rankBadge(s.rank)}</td><td>${esc(s.by)}</td><td>${fmt(s.at)}</td><td><button data-u="${s.user_id}" data-n="${esc(s.name)}">Изменить ранг</button></td></tr>`).join("")||`<tr><td colspan=5 class="empty">Модераторов нет</td></tr>`}</tbody></table></div>`;
-  $("#add").onclick=async()=>{const r=await ask("Назначить модератора",[{name:"u",label:"ID пользователя (число). Найти можно во вкладке «Участники»",ph:"123456789"},rankField()]);if(r)run(`/chats/${S.chat}/action`,{action:"rank",user_id:+r.u,rank:+r.rank})};
+  v.innerHTML=`<div class="row"><button id="add" class="pri">${ic("plus")}Назначить модератора</button></div><div class="card tablewrap"><table><thead><tr><th>Модератор</th><th>Ранг</th><th>Назначил</th><th>Когда</th><th></th></tr></thead><tbody>
+  ${d.map(s=>`<tr><td><div class="who"><div class="ava sm">${init(s.name)}</div><div><b>${esc(s.name)}</b><br><span class="mute">${s.user_id}</span></div></div></td><td>${rankBadge(s.rank)}</td><td>${esc(s.by)}</td><td>${fmt(s.at)}</td><td style="text-align:right"><button data-u="${s.user_id}" data-n="${esc(s.name)}">Изменить ранг</button></td></tr>`).join("")||`<tr><td colspan=5 class="empty">Модераторов пока нет</td></tr>`}</tbody></table></div>`;
+  $("#add").onclick=async()=>{const r=await ask("Назначить модератора",[{name:"u",label:"ID пользователя (число). Его можно найти во вкладке «Участники»",ph:"123456789"},rankField()]);if(r)run(`/chats/${S.chat}/action`,{action:"rank",user_id:+r.u,rank:+r.rank})};
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>changeRank(+b.dataset.u,b.dataset.n));
 },
 async clean(v){
-  v.innerHTML=`<div class="card"><p class="mute" style="margin-top:0">Сначала «Предпросмотр» покажет, сколько человек будет исключено. Модераторы не затрагиваются. Исключённые смогут вернуться по ссылке.</p>
+  v.innerHTML=`<div class="card"><p class="mute" style="margin-top:0">Сначала нажмите «Предпросмотр»: он покажет, сколько человек будет исключено. Модераторы не затрагиваются, исключённые смогут вернуться по ссылке.</p>
   <div class="row"><select id="mode"><option value="inactive">Неактивные (давно не писали)</option><option value="silent">Молчуны (ни одного сообщения)</option><option value="newcomers">Новички (вступили недавно)</option><option value="active">Активные за последние минуты (рейд)</option><option value="deleted">Удалённые аккаунты</option></select>
   <input id="val" type="number" min="0" value="30" style="width:90px"><select id="unit"><option value="minutes">минут</option><option value="hours">часов</option><option value="days" selected>дней</option></select></div>
   <div class="row"><button id="pre">Предпросмотр</button><button id="doit" class="dng" disabled>Исключить</button></div><div id="res" class="mute"></div></div>`;
   const body=()=>({mode:$("#mode").value,value:$("#val").value,unit:$("#unit").value});
-  $("#pre").onclick=async()=>{try{const d=await api(`/chats/${S.chat}/clean/preview`,body());$("#res").innerHTML=`Будет исключено: <b>${d.count}</b>${d.sample.length?"<br>"+d.sample.map(esc).join(", ")+(d.count>d.sample.length?"…":""):""}`;$("#doit").disabled=!d.count}catch(e){toast("⚠ "+e.message)}};
+  $("#pre").onclick=async()=>{try{const d=await api(`/chats/${S.chat}/clean/preview`,body());$("#res").innerHTML=`Будет исключено: <b>${d.count}</b>${d.sample.length?"<br>"+d.sample.map(esc).join(", ")+(d.count>d.sample.length?"…":""):""}`;$("#doit").disabled=!d.count}catch(e){toast(e.message,true)}};
   $("#doit").onclick=async()=>{if(confirm("Исключить найденных участников?")){await run(`/chats/${S.chat}/clean/run`,body(),false);$("#doit").disabled=true;$("#res").textContent=""}};
 },
 async settings(v){
-  const d=await api(`/chats/${S.chat}/settings`);
-  v.innerHTML=`<div class="card">${d.map(s=>`<div class="set"><div>${esc(s.desc)}<small>${s.key}</small></div><div>${ctl(s)}</div></div>`).join("")}</div>`;
+  const d=await api(`/chats/${S.chat}/settings`),by={};d.forEach(s=>by[s.key]=s);
+  const G=[["Автомодерация",["antiflood","flood_limit","flood_window","antilink","antiinvite","badwords"]],["Капча",["captcha","captcha_timeout"]],
+   ["Предупреждения и наказания",["warn_limit","warn_action","warn_mute_secs","warn_ban_secs","warn_ttl_secs","mute_default_secs","ban_default_secs"]],
+   ["Защита чата",["allow_chats","allow_sites","allow_tags","allow_channels","allow_bots","invites_limit","auto_requests"]],
+   ["Автокик",["autokick_n","autokick_window","autokick_action","autokick_silent_secs"]],
+   ["Сообщения и тексты",["greeting","rules","show_joins","show_leaves","delete_service","mod_tags"]]];
+  const used=new Set(G.flatMap(g=>g[1])),rest=d.filter(s=>!used.has(s.key)).map(s=>s.key);if(rest.length)G.push(["Прочее",rest]);
+  v.innerHTML=G.map(g=>`<div class="card sgroup"><h3>${g[0]}</h3>${g[1].filter(k=>by[k]).map(k=>{const s=by[k];return `<div class="set"><div>${esc(s.desc)}<small>${s.key}</small></div><div class="c">${ctl(s)}</div></div>`}).join("")}</div>`).join("");
   v.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k,t=el.dataset.t;
-    const save=()=>{let val=el.type==="checkbox"?el.checked:el.value;if(t==="secs")val=Math.round(parseFloat(val||0)*3600);run(`/chats/${S.chat}/settings`,{key:k,value:val},false)};
-    if(el.tagName==="BUTTON")el.onclick=save;else el.onchange=save;
+    el.onchange=()=>{let val=el.type==="checkbox"?el.checked:el.value;if(t==="secs")val=Math.round(parseFloat(val||0)*3600);run(`/chats/${S.chat}/settings`,{key:k,value:val},false)};
   });
 },
 async access(v){
   const d=await api(`/chats/${S.chat}/access`);
   const secs=[...new Set(d.map(c=>c.section))];
-  v.innerHTML=`<div class="row"><span class="mute">Минимальный ранг для команды. 0 — всем, 6 — выключена. Изменения действуют и в чате, и в панели.</span><span class="sp" style="flex:1"></span><button id="rs" class="dng">Сбросить всё</button></div>`+
-  secs.map(s=>`<div class="sect">${esc(s)}</div><div class="card tablewrap"><table><tbody>${d.filter(c=>c.section===s).map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${c.number}. ${esc(c.code)}</span></td><td style="width:170px"><select data-c="${esc(c.code)}">${[0,1,2,3,4,5,6].map(r=>`<option value="${r}" ${r===c.rank?"selected":""}>${r===6?"выключена":r===0?"0 — все":r+" — "+RANKS[r]}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>`).join("");
+  v.innerHTML=`<div class="row"><span class="mute grow">0 — всем, 6 — команда выключена. Изменения действуют и в чате, и в панели.</span><button id="rs" class="dng">Сбросить всё</button></div>`+
+  secs.map(s=>`<div class="sect">${esc(s)}</div><div class="card tablewrap"><table><tbody>${d.filter(c=>c.section===s).map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${c.number}. ${esc(c.code)}</span></td><td style="width:200px"><select data-c="${esc(c.code)}" style="width:100%">${[0,1,2,3,4,5,6].map(r=>`<option value="${r}" ${r===c.rank?"selected":""}>${r===6?"выключена":r===0?"0 — все":r+" — "+RANKS[r]}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>`).join("");
   v.querySelectorAll("select[data-c]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/access`,{code:el.dataset.c,rank:+el.value},false));
   $("#rs").onclick=()=>confirm("Сбросить весь доступ команд к значениям по умолчанию?")&&run(`/chats/${S.chat}/access/reset`,{});
 },
@@ -187,7 +304,7 @@ async audit(v){
 },
 async admin(v){
   S.sub=S.sub||"ov";
-  v.innerHTML=`<div class="row">${ADMIN_TABS.map(t=>`<button data-s="${t[0]}" class="${S.sub===t[0]?"pri":""}">${t[1]}</button>`).join("")}</div><div id="sub"></div>`;
+  v.innerHTML=`<div class="row">${ADMIN_TABS.map(t=>`<button data-s="${t[0]}" class="fchip ${S.sub===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><div id="sub"></div>`;
   v.querySelectorAll("button[data-s]").forEach(b=>b.onclick=()=>{S.sub=b.dataset.s;S.aq="";show()});
   const sv=$("#sub");
   try{await ADMIN[S.sub](sv)}catch(e){if(e.message!=="auth")sv.innerHTML=`<div class="card empty">${esc(e.message)}</div>`}
@@ -197,17 +314,17 @@ const ADMIN={
 async ov(v){
   const o=await api("/admin/overview");
   v.innerHTML=`<p class="mute" style="margin-top:0">Это ваш собственный сервер: свои чаты, своя база и свои администраторы. Данные других установок CRYMODER сюда не попадают.</p>
-  <div class="grid">${[["Чатов",o.chats],["Участников",o.members],["Пользователей в базе",o.users],["Сообщений сегодня",o.msgs_today],["За 7 дней",o.msgs_week],["Банов",o.bans],["Мутов",o.mutes],["Предупреждений",o.warns],["Модераторов",o.staff],["Сессий панели",o.sessions]].map(x=>`<div class="card stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+  <div class="grid">${stat(o.chats,"Чатов","server")}${stat(o.members,"Участников","users")}${stat(o.users,"Пользователей в базе","users")}${stat(o.msgs_today,"Сообщений сегодня","msg")}${stat(o.msgs_week,"За 7 дней","msg")}${stat(o.bans,"Банов","ban","bad")}${stat(o.mutes,"Мутов","mute","warn")}${stat(o.warns,"Предупреждений","warn","warn")}${stat(o.staff,"Модераторов","shield","ok")}${stat(o.sessions,"Сессий панели","key")}</div>
   <div class="card"><div class="row"><span class="chip">версия ${esc(o.version)}</span><span class="chip">база: ${bytes(o.db_bytes)}</span><span class="chip">владельцев: ${o.owners}</span><span class="chip">админов панели: ${o.panel_admins}</span>${o.chats_inactive?`<span class="chip warn">скрытых чатов: ${o.chats_inactive}</span>`:""}</div>
-  <p class="mute" style="margin:0">Обновление и смена домена — на сервере командой <code>crymoder</code>.</p></div>`;
+  <p class="mute" style="margin:0">Обновление и смена домена выполняются на сервере командой <code>crymoder</code>.</p></div>`;
 },
 async chats(v){
   const d=await api(`/admin/chats?q=${encodeURIComponent(S.aq||"")}&inactive=${S.ainact?1:0}`);
   const owner=S.me.is_owner;
-  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Название, ID или код чата" value="${esc(S.aq||"")}" style="flex:1;min-width:200px"><button id="go" class="pri">Найти</button><label class="mute"><input type="checkbox" id="inact" ${S.ainact?"checked":""}> скрытые</label><span class="mute">Всего: ${d.length}</span></div>
+  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Название, ID или код чата" value="${esc(S.aq||"")}" class="grow"><button id="go" class="pri">Найти</button><label class="mute"><input type="checkbox" id="inact" ${S.ainact?"checked":""}> скрытые</label><span class="mute">Всего: ${d.length}</span></div>
   <div class="card tablewrap"><table><thead><tr><th>Чат</th><th>Участн.</th><th>Сообщ. 7д</th><th>Баны</th><th>Модер.</th><th>Создатель</th><th></th></tr></thead><tbody>
-  ${d.map(c=>`<tr><td><b>${esc(c.title)}</b><br><span class="mute">${c.chat_id} · ${esc(c.code)}</span></td><td>${c.members}</td><td>${c.msgs_week}</td><td>${c.bans}</td><td>${c.staff}</td><td>${esc(c.creator)}</td>
-  <td style="white-space:nowrap">${S.ainact?(owner?`<button data-r="${c.chat_id}">Восстановить</button>`:""):`<button data-o="${c.chat_id}">Открыть</button> ${owner?`<button class="dng" data-l="${c.chat_id}" data-n="${esc(c.title)}">Покинуть</button>`:""}`}</td></tr>`).join("")||`<tr><td colspan=7 class="empty">Чатов нет</td></tr>`}</tbody></table></div>`;
+  ${d.map(c=>`<tr><td><div class="who"><div class="ava sm">${init(c.title)}</div><div><b>${esc(c.title)}</b><br><span class="mute">${c.chat_id} · ${esc(c.code)}</span></div></div></td><td>${c.members}</td><td>${c.msgs_week}</td><td>${c.bans}</td><td>${c.staff}</td><td>${esc(c.creator)}</td>
+  <td style="white-space:nowrap;text-align:right">${S.ainact?(owner?`<button data-r="${c.chat_id}">Восстановить</button>`:""):`<button data-o="${c.chat_id}">Открыть</button> ${owner?`<button class="dng" data-l="${c.chat_id}" data-n="${esc(c.title)}">Покинуть</button>`:""}`}</td></tr>`).join("")||`<tr><td colspan=7 class="empty">Чатов нет</td></tr>`}</tbody></table></div>`;
   const go=()=>{S.aq=$("#aq").value;show()};$("#go").onclick=go;$("#aq").onkeydown=e=>e.key==="Enter"&&go();
   $("#inact").onchange=e=>{S.ainact=e.target.checked;show()};
   v.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>{S.chat=+b.dataset.o;S.tab="overview";render()});
@@ -217,21 +334,21 @@ async chats(v){
 async users(v){
   const d=S.aq?await api(`/admin/users?q=${encodeURIComponent(S.aq)}`):[];
   const owner=S.me.is_owner;
-  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Имя, @ник или ID" value="${esc(S.aq||"")}" style="flex:1;min-width:200px"><button id="go" class="pri">Найти</button></div>
+  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Имя, @ник или ID" value="${esc(S.aq||"")}" class="grow"><button id="go" class="pri">Найти</button></div>
   <div class="card tablewrap"><table><thead><tr><th>Пользователь</th><th>Чатов</th><th>Банов</th><th>Варнов</th><th></th></tr></thead><tbody>
-  ${d.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.username?` <span class="mute">@${esc(u.username)}</span>`:""}${u.admin?` <span class="chip ok">админ</span>`:""}<br><span class="mute">${u.user_id}</span></td><td>${u.chats}</td><td>${u.bans}</td><td>${u.warns}</td>
-  <td style="white-space:nowrap">${owner&&!u.admin?`<button class="dng" data-b="${u.user_id}" data-n="${esc(u.name)}">Бан везде</button> <button data-u="${u.user_id}">Разбан везде</button>`:""}</td></tr>`).join("")||`<tr><td colspan=5 class="empty">${S.aq?"Никого не найдено":"Введите запрос"}</td></tr>`}</tbody></table></div>`;
+  ${d.map(u=>`<tr><td>${personCell({name:u.name,username:u.username,user_id:u.user_id})}${u.admin?` <span class="chip ok">админ</span>`:""}</td><td>${u.chats}</td><td>${u.bans}</td><td>${u.warns}</td>
+  <td style="white-space:nowrap;text-align:right">${owner&&!u.admin?`<button class="dng" data-b="${u.user_id}" data-n="${esc(u.name)}">Бан везде</button> <button data-u="${u.user_id}">Разбан везде</button>`:""}</td></tr>`).join("")||`<tr><td colspan=5 class="empty">${S.aq?"Никого не найдено":"Введите имя, @ник или ID"}</td></tr>`}</tbody></table></div>`;
   const go=()=>{S.aq=$("#aq").value;show()};$("#go").onclick=go;$("#aq").onkeydown=e=>e.key==="Enter"&&go();
   v.querySelectorAll("button[data-b]").forEach(b=>b.onclick=async()=>{const r=await ask("Бан во всех чатах: "+b.dataset.n,[{name:"reason",label:"Причина",ph:"спам-рассылка"}],"Забанить везде");if(r)run("/admin/global_ban",{user_id:+b.dataset.b,ban:true,reason:r.reason},false)});
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>confirm("Разблокировать во всех чатах сервера?")&&run("/admin/global_ban",{user_id:+b.dataset.u,ban:false},false));
 },
 async admins(v){
   const d=await api("/admin/admins");
-  v.innerHTML=`<p class="mute" style="margin-top:0">Владельцы задаются в <code>.env</code> (<code>OWNER_IDS</code>) при установке. Администраторы панели видят все чаты сервера, но не могут менять администраторов, делать глобальные баны и рассылки.</p>
+  v.innerHTML=`<p class="mute" style="margin-top:0">Владельцы задаются в <code>.env</code> (<code>OWNER_IDS</code>). Администраторы панели видят все чаты сервера, но не могут менять администраторов, банить глобально и делать рассылки.</p>
   <div class="sect">Владельцы</div><div class="card tablewrap"><table><tbody>${d.owners.map(o=>`<tr><td><b>${esc(o.name)}</b><br><span class="mute">${o.user_id}</span></td></tr>`).join("")||`<tr><td class="empty">Не заданы</td></tr>`}</tbody></table></div>
-  <div class="sect">Администраторы панели</div>${d.can_edit?`<div class="row"><button id="add" class="pri">+ Добавить по ID</button></div>`:""}
-  <div class="card tablewrap"><table><tbody>${d.admins.map(a=>`<tr><td><b>${esc(a.name)}</b><br><span class="mute">${a.user_id}</span></td><td>добавил: ${esc(a.by)}</td><td>${fmt(a.at)}</td><td>${d.can_edit?`<button class="dng" data-x="${a.user_id}">Убрать</button>`:""}</td></tr>`).join("")||`<tr><td class="empty">Нет</td></tr>`}</tbody></table></div>`;
-  if($("#add"))$("#add").onclick=async()=>{const r=await ask("Новый администратор панели",[{name:"u",label:"Telegram ID (число; узнать — команда /id)",ph:"123456789"}]);if(r)run("/admin/admins",{user_id:+r.u})};
+  <div class="sect">Администраторы панели</div>${d.can_edit?`<div class="row"><button id="add" class="pri">${ic("plus")}Добавить по ID</button></div>`:""}
+  <div class="card tablewrap"><table><tbody>${d.admins.map(a=>`<tr><td><b>${esc(a.name)}</b><br><span class="mute">${a.user_id}</span></td><td>добавил: ${esc(a.by)}</td><td>${fmt(a.at)}</td><td style="text-align:right">${d.can_edit?`<button class="dng" data-x="${a.user_id}">Убрать</button>`:""}</td></tr>`).join("")||`<tr><td class="empty">Администраторов нет</td></tr>`}</tbody></table></div>`;
+  if($("#add"))$("#add").onclick=async()=>{const r=await ask("Новый администратор панели",[{name:"u",label:"Telegram ID (число; узнать можно командой /id)",ph:"123456789"}]);if(r)run("/admin/admins",{user_id:+r.u})};
   v.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>confirm("Убрать администратора?")&&run("/admin/admins/remove",{user_id:+b.dataset.x}));
 },
 async log(v){
@@ -246,17 +363,22 @@ async bc(v){
 }};
 function ctl(s){
   const k=`data-k="${s.key}" data-t="${s.type}"`;
-  if(s.type==="bool")return`<input type="checkbox" ${k} ${s.value?"checked":""}>`;
-  if(s.type==="int")return`<input type="number" min="0" ${k} value="${s.value}">`;
-  if(s.type==="secs")return`<input type="number" step="any" ${k} value="${s.value>0?+(s.value/3600).toFixed(2):s.value}"> <small>часов (0 — выкл.)</small>`;
+  if(s.type==="bool")return`<input type="checkbox" class="sw" ${k} ${s.value?"checked":""} aria-label="${esc(s.desc)}">`;
+  if(s.type==="int")return`<input type="number" min="0" ${k} value="${s.value}" style="width:120px">`;
+  if(s.type==="secs")return`<input type="number" step="any" ${k} value="${s.value>0?+(s.value/3600).toFixed(2):s.value}" style="width:110px"> <small class="mute">часов (0 — выкл.)</small>`;
   if(s.type.startsWith("choice:"))return`<select ${k}>${s.type.slice(7).split(",").map(o=>`<option ${o===s.value?"selected":""}>${o}</option>`).join("")}</select>`;
-  return`<textarea rows=4 ${k} style="width:100%">${esc(s.value)}</textarea>`;
+  return`<textarea rows=4 ${k}>${esc(s.value)}</textarea>`;
+}
+async function syncMembers(btn){
+  if(btn)btn.disabled=true;
+  toast("Обновляю список участников…");
+  try{await run(`/chats/${S.chat}/members/sync`,{})}finally{if(btn)btn.disabled=false}
 }
 const rankField=()=>({name:"rank",label:"Ранг",type:"select",options:RANKS.map((r,i)=>[i,`${i} — ${r}`]).slice(1)});
 async function changeRank(u,n){const r=await ask("Ранг: "+n,[{name:"rank",label:"Новый ранг (0 — снять модератора)",type:"select",options:RANKS.map((r,i)=>[i,`${i} — ${r}`]).filter(x=>x[0]<5)}]);if(r)run(`/chats/${S.chat}/action`,{action:"rank",user_id:u,rank:+r.rank})}
 async function userActions(u,n){
-  const r=await ask("Действие: "+n,[{name:"a",label:"Что сделать",type:"select",options:[["warn","⚠️ Предупреждение"],["mute","🔇 Мут"],["ban","🚫 Бан"],["kick","👢 Кик"],["unwarn","Снять последний варн"],["clear_warns","Снять все варны"],["unmute","🔊 Снять мут"],["unban","Разбан"],["rank","⭐ Изменить ранг"]]},
-    {name:"period",label:"Срок (для варна/мута/бана): 2 часа, 3 дня, навсегда. Пусто — по умолчанию чата",ph:"1 день"},{name:"reason",label:"Причина",ph:"спам"}]);
+  const r=await ask("Действие: "+n,[{name:"a",label:"Что сделать",type:"select",options:[["warn","Предупреждение"],["mute","Мут"],["ban","Бан"],["kick","Кик"],["unwarn","Снять последний варн"],["clear_warns","Снять все варны"],["unmute","Снять мут"],["unban","Разбан"],["rank","Изменить ранг"]]},
+    {name:"period",label:"Срок (для варна, мута, бана): 2 часа, 3 дня, навсегда. Пусто — по умолчанию чата",ph:"1 день"},{name:"reason",label:"Причина",ph:"спам"}]);
   if(!r)return;
   if(r.a==="rank")return changeRank(u,n);
   run(`/chats/${S.chat}/action`,{action:r.a,user_id:u,period:r.period,reason:r.reason});

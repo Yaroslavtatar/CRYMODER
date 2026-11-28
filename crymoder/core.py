@@ -89,6 +89,7 @@ class Core:
         self.me_id = 0
         self.me_username = ""
         self._admin_sync: dict[int, float] = {}
+        self._tg_counts: dict[int, int] = {}
         self._words: dict[int, list[str]] = {}
 
     @property
@@ -158,10 +159,81 @@ class Core:
     def creator_of(self, chat_id: int):
         return self.db.scalar("SELECT creator_id FROM chats WHERE chat_id=?", (chat_id,))
 
+    def upsert_member(self, chat_id: int, user, joined: bool = False, invited_by=None) -> None:
+        """Регистрирует пользователя как участника чата (и в users). Не трогает счётчики сообщений.
+        joined=True — человек только что вошёл: обновляет joined_at и снимает пометку «вышел»."""
+        if user is None:
+            return
+        self.reg_user(user)
+        t = now()
+        if joined:
+            self.db.execute(
+                "INSERT INTO members(chat_id,user_id,first_seen,last_seen,msg_count,joined_at,left,invited_by)"
+                " VALUES(?,?,?,?,0,?,0,?) ON CONFLICT(chat_id,user_id) DO UPDATE SET left=0,"
+                " joined_at=excluded.joined_at, invited_by=COALESCE(excluded.invited_by, invited_by)",
+                (chat_id, user.id, t, t, t, invited_by))
+        else:
+            self.db.execute(
+                "INSERT INTO members(chat_id,user_id,first_seen,last_seen,msg_count,joined_at,left)"
+                " VALUES(?,?,?,?,0,?,0) ON CONFLICT(chat_id,user_id) DO UPDATE SET left=0",
+                (chat_id, user.id, t, t, t))
+
+    def mark_left(self, chat_id: int, uid: int) -> None:
+        self.db.execute("UPDATE members SET left=1 WHERE chat_id=? AND user_id=?", (chat_id, uid))
+
+    async def refresh_tg_count(self, chat_id: int) -> int | None:
+        """Реальное число участников из Telegram (Bot API не отдаёт список, только количество)."""
+        try:
+            n = await self.bot.get_chat_member_count(chat_id)
+        except Exception:
+            return None
+        if isinstance(n, int) and not isinstance(n, bool):
+            self._tg_counts[chat_id] = n
+            return n
+        return None
+
+    def tg_count(self, chat_id: int):
+        return self._tg_counts.get(chat_id)
+
+    async def sync_members(self, chat_id: int, limit: int = 150) -> dict:
+        """Обновляет список участников: админы из Telegram, реальное число участников и проверка статуса
+        давно не проверявшихся известных участников (вышедшие/исключённые помечаются «вышел»).
+        Bot API не умеет перечислять всех участников чата — остальные появляются, когда пишут или входят."""
+        await self.sync_admins(chat_id)
+        total = await self.refresh_tg_count(chat_id)
+        checked = removed = 0
+        rows = self.db.query("SELECT user_id FROM members WHERE chat_id=? AND left=0"
+                             " ORDER BY checked_at ASC, last_seen DESC LIMIT ?", (chat_id, max(limit, 0)))
+        for r in rows:
+            uid = r["user_id"]
+            try:
+                cm = await self.bot.get_chat_member(chat_id, uid)
+            except Exception as e:
+                text = str(e).lower()
+                if "user not found" in text or "participant_id_invalid" in text:
+                    self.mark_left(chat_id, uid)
+                    removed += 1
+                self.db.execute("UPDATE members SET checked_at=? WHERE chat_id=? AND user_id=?",
+                                (now(), chat_id, uid))
+                continue
+            status = getattr(cm, "status", "")
+            gone = status in ("left", "kicked") or (status == "restricted" and getattr(cm, "is_member", True) is False)
+            if gone:
+                self.mark_left(chat_id, uid)
+                removed += 1
+            elif getattr(cm, "user", None) is not None:
+                self.reg_user(cm.user)
+            self.db.execute("UPDATE members SET checked_at=? WHERE chat_id=? AND user_id=?", (now(), chat_id, uid))
+            checked += 1
+            await asyncio.sleep(0.04)       # ~25 запросов/с — в пределах лимитов Telegram
+        known = self.db.scalar("SELECT COUNT(*) FROM members WHERE chat_id=? AND left=0", (chat_id,), 0)
+        return {"known": known, "telegram": total, "checked": checked, "removed": removed}
+
     async def sync_admins(self, chat_id: int) -> None:
         """Подтягивает администраторов из Telegram: создатель получает 5 ранг, а админы с правом
         блокировки участников — 2 ранг (если ранга у них ещё нет). Так команды, доступные админам
-        раньше, продолжают работать. Автоматически выданный 2 ранг снимается, когда админ разжалован."""
+        раньше, продолжают работать. Автоматически выданный 2 ранг снимается, когда админ разжалован.
+        Все админы (не боты) заодно попадают в список участников чата."""
         self._admin_sync[chat_id] = time.monotonic()
         try:
             admins = await self.bot.get_chat_administrators(chat_id)
@@ -170,6 +242,8 @@ class Core:
         tg_mods = set()
         for a in admins:
             status = getattr(a, "status", "")
+            if status in ("creator", "administrator") and not getattr(a.user, "is_bot", False):
+                self.upsert_member(chat_id, a.user)
             if status == "creator":
                 self.reg_user(a.user)
                 old = self.creator_of(chat_id)
@@ -655,32 +729,65 @@ class Core:
             "warns": d.scalar("SELECT COUNT(*) FROM warns WHERE chat_id=? AND (expires_at=0 OR expires_at>?)",
                               (chat_id, now()), 0),
             "staff": d.scalar("SELECT COUNT(*) FROM ranks WHERE chat_id=? AND rank>0", (chat_id,), 0),
+            "tg_members": self.tg_count(chat_id),
         }
 
-    def members_list(self, chat_id: int, q: str = "", limit: int = 50, offset: int = 0) -> dict:
+    def activity(self, chat_id: int, days: int = 14) -> list[dict]:
+        """Сообщения по дням (с нулями для пустых дней) — для графика дашборда."""
+        rows = {r["day"]: r["c"] for r in self.db.query(
+            "SELECT day, SUM(cnt) AS c FROM msg_daily WHERE chat_id=? AND day>=? GROUP BY day",
+            (chat_id, day_ago(days - 1)))}
+        return [{"day": day_ago(i), "msgs": rows.get(day_ago(i), 0)} for i in range(days - 1, -1, -1)]
+
+    def joins_leaves(self, chat_id: int, days: int = 7) -> dict:
+        since = now() - days * 86400
+        return {
+            "joined": self.db.scalar("SELECT COUNT(*) FROM members WHERE chat_id=? AND joined_at>? AND left=0",
+                                     (chat_id, since), 0),
+            "left": self.db.scalar("SELECT COUNT(*) FROM leaves WHERE chat_id=? AND at>?", (chat_id, since), 0),
+        }
+
+    def members_list(self, chat_id: int, q: str = "", limit: int = 50, offset: int = 0,
+                     flt: str = "all", sort: str = "rank") -> dict:
         d = self.db
         like = f"%{q.lower()}%"
         where = "m.chat_id=? AND m.left=0"
         args = [chat_id]
         if q:
             where += " AND (LOWER(COALESCE(u.username,'')) LIKE ? OR LOWER(COALESCE(u.first_name,'')) LIKE ?" \
-                     " OR LOWER(COALESCE(u.last_name,'')) LIKE ? OR CAST(u.user_id AS TEXT) LIKE ?)"
+                     " OR LOWER(COALESCE(u.last_name,'')) LIKE ? OR CAST(m.user_id AS TEXT) LIKE ?)"
             args += [like, like, like, like]
-        total = d.scalar(f"SELECT COUNT(*) FROM members m JOIN users u ON u.user_id=m.user_id WHERE {where}", args, 0)
+        t = now()
+        if flt == "staff":
+            where += " AND COALESCE(r.rank,0)>0"
+        elif flt == "bots":
+            where += " AND COALESCE(u.is_bot,0)=1"
+        elif flt == "muted":
+            where += " AND mu.user_id IS NOT NULL"
+        elif flt == "warned":
+            where += f" AND (SELECT COUNT(*) FROM warns w WHERE w.chat_id=m.chat_id AND w.user_id=m.user_id" \
+                     f" AND (w.expires_at=0 OR w.expires_at>{t}))>0"
+        elif flt == "silent":
+            where += " AND m.msg_count=0"
+        order = {"rank": "rank DESC, m.last_seen DESC", "msgs": "m.msg_count DESC", "seen": "m.last_seen DESC",
+                 "joined": "m.joined_at DESC", "name": "LOWER(COALESCE(u.first_name,u.username,'')) ASC"
+                 }.get(sort, "rank DESC, m.last_seen DESC")
+        # LEFT JOIN: участник без записи в users (не успели получить имя) не должен пропадать из списка
+        frm = ("FROM members m LEFT JOIN users u ON u.user_id=m.user_id"
+               " LEFT JOIN ranks r ON r.chat_id=m.chat_id AND r.user_id=m.user_id"
+               " LEFT JOIN mutes mu ON mu.chat_id=m.chat_id AND mu.user_id=m.user_id")
+        total = d.scalar(f"SELECT COUNT(*) {frm} WHERE {where}", args, 0)
         rows = d.query(
-            f"SELECT m.user_id, u.username, u.first_name, u.last_name, u.is_bot, m.msg_count, m.last_seen,"
-            f" m.joined_at, COALESCE(r.rank,0) AS rank,"
+            f"SELECT m.user_id, u.username, u.first_name, u.last_name, COALESCE(u.is_bot,0) AS is_bot, m.msg_count,"
+            f" m.last_seen, m.joined_at, COALESCE(r.rank,0) AS rank,"
             f" (SELECT COUNT(*) FROM warns w WHERE w.chat_id=m.chat_id AND w.user_id=m.user_id"
-            f"  AND (w.expires_at=0 OR w.expires_at>{now()})) AS warns,"
-            f" (SELECT until FROM mutes mu WHERE mu.chat_id=m.chat_id AND mu.user_id=m.user_id) AS muted"
-            f" FROM members m JOIN users u ON u.user_id=m.user_id"
-            f" LEFT JOIN ranks r ON r.chat_id=m.chat_id AND r.user_id=m.user_id"
-            f" WHERE {where} ORDER BY rank DESC, m.last_seen DESC LIMIT ? OFFSET ?", args + [limit, offset])
+            f"  AND (w.expires_at=0 OR w.expires_at>{t})) AS warns, mu.until AS muted, mu.user_id AS mu_uid"
+            f" {frm} WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?", args + [limit, offset])
         items = [{
             "user_id": r["user_id"], "name": full_name(r["first_name"], r["last_name"], r["username"], r["user_id"]),
             "username": r["username"], "is_bot": bool(r["is_bot"]), "msgs": r["msg_count"],
             "last_seen": r["last_seen"], "joined_at": r["joined_at"], "rank": r["rank"], "warns": r["warns"],
-            "muted": (r["muted"] is not None), "muted_until": r["muted"] or 0,
+            "muted": r["mu_uid"] is not None, "muted_until": r["muted"] or 0,
         } for r in rows]
         return {"total": total, "items": items}
 

@@ -16,7 +16,7 @@ CREATE INDEX IF NOT EXISTS ix_users_username ON users(username);
 CREATE TABLE IF NOT EXISTS members(
   chat_id INTEGER, user_id INTEGER, first_seen INTEGER, last_seen INTEGER,
   msg_count INTEGER DEFAULT 0, joined_at INTEGER, left INTEGER DEFAULT 0,
-  invited_by INTEGER, PRIMARY KEY(chat_id, user_id));
+  invited_by INTEGER, checked_at INTEGER DEFAULT 0, PRIMARY KEY(chat_id, user_id));
 CREATE TABLE IF NOT EXISTS msg_daily(
   chat_id INTEGER, user_id INTEGER, day TEXT, cnt INTEGER DEFAULT 0,
   PRIMARY KEY(chat_id, user_id, day));
@@ -98,6 +98,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE warns ADD COLUMN by_id INTEGER DEFAULT 0")
     if "expires_at" not in cols:
         conn.execute("ALTER TABLE warns ADD COLUMN expires_at INTEGER DEFAULT 0")
+    if "checked_at" not in _cols(conn, "members"):
+        conn.execute("ALTER TABLE members ADD COLUMN checked_at INTEGER DEFAULT 0")
     # раньше лимит предупреждений хранился как max_warns, теперь — warn_limit
     conn.execute("INSERT OR IGNORE INTO settings(chat_id,key,value) "
                  "SELECT chat_id,'warn_limit',value FROM settings WHERE key='max_warns'")

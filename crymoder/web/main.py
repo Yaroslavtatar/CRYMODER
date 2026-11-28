@@ -21,6 +21,7 @@ CLEAN_CODE = {"inactive": "кик неактив", "silent": "кик молчу�
 
 def create_app(core: Core) -> FastAPI:
     app = FastAPI(title="CRYMODER", docs_url=None, redoc_url=None, openapi_url=None)
+    sync_at: dict[int, int] = {}   # chat_id -> время последней синхронизации участников
 
     # ---------- авторизация ----------
     def current_user(request: Request) -> int:
@@ -116,15 +117,38 @@ def create_app(core: Core) -> FastAPI:
     @app.get("/api/chats/{chat_id}/overview")
     async def overview(chat_id: int, uid: int = Depends(current_user)):
         require_chat(chat_id, uid)
+        if core.tg_count(chat_id) is None:
+            await core.refresh_tg_count(chat_id)
         o = core.chat_overview(chat_id)
         o["my_rank"] = chat_rank(chat_id, uid)
         o["chat_open"] = core.get_raw(chat_id, "chat_open") != "0"
         return o
 
     @app.get("/api/chats/{chat_id}/members")
-    async def members(chat_id: int, q: str = "", page: int = 0, uid: int = Depends(current_user)):
+    async def members(chat_id: int, q: str = "", page: int = 0, flt: str = "all", sort: str = "rank",
+                      uid: int = Depends(current_user)):
         require_chat(chat_id, uid)
-        return core.members_list(chat_id, q.strip()[:64], 50, max(page, 0) * 50)
+        return core.members_list(chat_id, q.strip()[:64], 50, max(page, 0) * 50, flt, sort)
+
+    @app.post("/api/chats/{chat_id}/members/sync")
+    async def members_sync(chat_id: int, uid: int = Depends(current_user)):
+        """Обновить список участников: админы из Telegram, реальное число и проверка статусов."""
+        require_chat(chat_id, uid)
+        last = sync_at.get(chat_id, 0)
+        if now() - last < 20:
+            raise HTTPException(429, "Синхронизация уже недавно выполнялась, подождите немного")
+        sync_at[chat_id] = now()
+        res = await core.sync_members(chat_id, limit=250)
+        tg = f", в Telegram: {res['telegram']}" if res["telegram"] is not None else ""
+        return {"ok": True, **res, "text": f"Обновлено: в списке {res['known']}{tg}, проверено {res['checked']},"
+                                          f" вышедших убрано {res['removed']}"}
+
+    @app.get("/api/chats/{chat_id}/stats")
+    async def chat_stats(chat_id: int, uid: int = Depends(current_user)):
+        require_chat(chat_id, uid)
+        top = [{"user_id": r["user_id"], "name": core.name(r["user_id"]), "msgs": r["cnt"]}
+               for r in core.top(chat_id, "неделя", 8)]
+        return {"activity": core.activity(chat_id, 14), "top": top, "flow": core.joins_leaves(chat_id, 7)}
 
     @app.get("/api/chats/{chat_id}/punishments")
     async def punishments(chat_id: int, uid: int = Depends(current_user)):
