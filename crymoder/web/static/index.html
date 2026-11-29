@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f39c12">
 <title>CRYMODER — панель</title>
 <style>
@@ -35,7 +35,7 @@ nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8p
 nav a:hover{background:var(--card)}
 nav a.on{background:var(--acc-soft);color:var(--acc);border-left-color:var(--acc);font-weight:500}
 .me{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
-.me div{min-width:0;flex:1}
+.me div:not(.ava){min-width:0;flex:1}
 .me b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me span{color:var(--mute);font-size:12px}
 .me button{background:none;border:0;color:var(--mute);cursor:pointer;padding:6px;border-radius:8px}
@@ -52,7 +52,8 @@ main{max-width:1180px;margin:0 auto;padding:26px 28px 60px}
 /* компоненты */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .card+.card{margin-top:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:14px}
+.grid>.card{margin-top:0}
 .stat{display:flex;gap:14px;align-items:center}
 .stat .ico{width:44px;height:44px;border-radius:10px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;flex:none}
 .stat .ico.bad{background:rgba(239,83,80,.14);color:var(--bad)}
@@ -123,15 +124,131 @@ dialog label{display:block;margin:12px 0 4px;color:var(--mute);font-size:13px}
 dialog input,dialog select,dialog textarea{width:100%}
 .login{max-width:440px;margin:14vh auto;text-align:center;padding:30px}
 .login svg{width:54px;height:54px;stroke:var(--acc);stroke-width:1.6;margin-bottom:8px}
-@media(max-width:900px){
- aside{transform:translateX(-100%)}
- body.nav aside{transform:none;box-shadow:0 0 40px rgba(0,0,0,.6)}
- body.nav #scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25}
- #wrap{margin-left:0}#top{display:flex}
- main{padding:18px 14px 50px}.two{grid-template-columns:1fr}
- .set{grid-template-columns:1fr}.set .c{justify-content:flex-start}
+/* ===== анимации ===== */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes shine{to{background-position:-200% 0}}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tab{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#wrap{transition:margin-left .25s cubic-bezier(.2,.8,.2,1)}
+button,nav a,#bnav a{position:relative;overflow:hidden;transition:background .15s,border-color .15s,color .15s,transform .12s}
+button:active{transform:scale(.97)}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.28;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+.anim{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0)*45ms)}
+#view.enter .bars i{transform-origin:bottom;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--k,0)*40ms + 150ms)}
+#view.enter .top .bar i{transform-origin:left;animation:growx .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--k,0)*60ms + 200ms)}
+.sk{height:96px;border-radius:var(--r);margin-bottom:14px;background:linear-gradient(90deg,var(--card) 25%,var(--card2) 50%,var(--card) 75%);background-size:200% 100%;animation:shine 1.3s linear infinite}
+.brand svg,nav a svg{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.brand:hover svg{transform:rotate(-8deg) scale(1.1)}
+.stat{transition:transform .2s,border-color .2s,box-shadow .2s}
+.sw::after{transition:transform .28s cubic-bezier(.34,1.56,.64,1),background .15s}
+.fchip{transition:background .15s,color .15s,border-color .15s}
+.spin svg{animation:spin .8s linear infinite}
+.login{animation:pop .5s cubic-bezier(.2,.8,.2,1)}
+dialog[open]{animation:pop .22s cubic-bezier(.2,.8,.2,1)}
+dialog[open]::backdrop{animation:fade .2s}
+#toast{transform:translate(-50%,16px);transition:opacity .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+#toast.show{transform:translate(-50%,0)}
+@media(hover:hover){
+ nav a:hover{transform:translateX(3px)}
+ nav a:hover svg{transform:scale(1.15)}
+ .stat:hover{transform:translateY(-3px);border-color:rgba(243,156,18,.5);box-shadow:0 10px 26px rgba(0,0,0,.38)}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== выбор вида меню ===== */
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.opt{position:relative;display:flex;flex-direction:column;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;cursor:pointer;margin:0!important;color:var(--ink)!important;font-size:13px!important;transition:border-color .15s,background .15s}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.pv{position:relative;width:100%;height:58px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.pv i{position:absolute;background:var(--acc);opacity:.55}
+.pv.side i{left:0;top:0;bottom:0;width:30%}
+.pv.rail i{left:0;top:0;bottom:0;width:11%}
+.pv.top i{left:0;right:0;top:0;height:22%}
+#bnav{display:none}
+
+/* ===== стили меню на широких экранах ===== */
+@media(min-width:901px){
+ body[data-menu=rail]{--sw:76px}
+ body[data-menu=rail] aside{overflow:hidden;transition:width .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+ body[data-menu=rail] aside:hover,body[data-menu=rail] aside:focus-within{width:264px;box-shadow:14px 0 40px rgba(0,0,0,.5)}
+ body[data-menu=rail] aside :is(.lbl,.brand small,.guild>div:nth-child(2),.guild .chev,.me>div:not(.ava),.me button){transition:opacity .2s .05s;white-space:nowrap}
+ body[data-menu=rail] aside:not(:hover):not(:focus-within) :is(.lbl,.brand small,.guild>div:nth-child(2),.guild .chev,.me>div:not(.ava),.me button){opacity:0}
+ body[data-menu=rail] aside:not(:hover):not(:focus-within) nav h4{font-size:0;height:1px;background:var(--line);margin:12px 18px;overflow:hidden}
+ body[data-menu=rail] .brand{padding-left:24px;white-space:nowrap}
+ body[data-menu=rail] .guild{margin:4px 10px 10px;padding:6px 8px}
+ body[data-menu=rail] nav a{padding-left:18px}
+ body[data-menu=rail] .me{padding-left:23px}
+ body[data-menu=top]{--sw:0px}
+ body[data-menu=top] aside{inset:0 0 auto 0;width:100%;height:60px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:0 14px;gap:8px}
+ body[data-menu=top] #wrap{padding-top:60px}
+ body[data-menu=top] .brand{padding:0 8px 0 0}
+ body[data-menu=top] .brand small{display:none}
+ body[data-menu=top] .guild{margin:0;min-width:200px;padding:5px 10px}
+ body[data-menu=top] nav{display:flex;flex:1;align-items:center;gap:2px;overflow-x:auto;padding:0 6px;scrollbar-width:none}
+ body[data-menu=top] nav h4{display:block;flex:none;width:1px;height:22px;background:var(--line);font-size:0;margin:0 8px}
+ body[data-menu=top] nav h4:first-child{display:none}
+ body[data-menu=top] nav a{flex:none;white-space:nowrap;border-left:0;padding:9px 12px;transform:none}
+ body[data-menu=top] nav a.on{box-shadow:inset 0 -3px var(--acc);border-radius:8px 8px 0 0}
+ body[data-menu=top] .me{border:0;padding:0;gap:6px}
+ body[data-menu=top] .me>div:not(.ava){display:none}
+ body[data-menu=top] main{padding-top:22px}
+}
+
+/* ===== телефон и планшет ===== */
+@media(max-width:900px){
+ aside{width:min(86vw,300px);transform:translateX(-102%);transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;padding-bottom:env(safe-area-inset-bottom)}
+ body.nav aside{transform:none;box-shadow:0 0 50px rgba(0,0,0,.65)}
+ body.nav #scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:25;animation:fade .25s}
+ #wrap{margin-left:0}
+ #top{display:flex;padding-top:calc(10px + env(safe-area-inset-top))}
+ #top .guild{margin:0;flex:1;min-width:0;padding:5px 10px}
+ #top .guild b{flex:1;max-width:none}
+ main{padding:16px 14px calc(88px + env(safe-area-inset-bottom))}
+ .ph h1{font-size:22px}
+ .two{grid-template-columns:1fr}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat{flex-direction:column;align-items:flex-start;gap:10px;padding:14px}
+ .stat b{font-size:22px}
+ .set{grid-template-columns:1fr}.set .c{justify-content:flex-start}
+ #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:28;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+ #bnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;color:var(--mute);text-decoration:none;font-size:11px;border-radius:10px;min-width:0}
+ #bnav a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ #bnav a.on{color:var(--acc)}
+ #bnav a.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--acc);animation:tab .25s cubic-bezier(.2,.8,.2,1)}
+ #bnav a.on svg{transform:translateY(-1px) scale(1.12)}
+ #bnav a svg{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+ #toast{bottom:calc(80px + env(safe-area-inset-bottom));width:calc(100% - 28px);text-align:center}
+ button,select,input[type=text],input[type=number]{min-height:42px}
+ input[type=text],input[type=number],select,textarea{font-size:16px}
+ .sw{min-height:0}
+ .fl{flex-wrap:nowrap;overflow-x:auto;margin-left:-14px;margin-right:-14px;padding:0 14px 4px;scrollbar-width:none}
+ .fl>*{flex:none}
+ dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ dialog[open]{animation:sheet .3s cubic-bezier(.2,.8,.2,1)}
+ .tablewrap{padding:0}
+ .rt,.rt tbody,.rt tr{display:block;width:100%}
+ .rt thead{display:none}
+ .rt tr{padding:10px 14px;border-bottom:1px solid var(--line)}
+ .rt tr:last-child{border-bottom:0}
+ .rt td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:4px 0;text-align:right}
+ .rt td::before{content:attr(data-l);color:var(--mute);font-size:12px;text-align:left;flex:none}
+ .rt td[data-l=""]::before,.rt td:not([data-l])::before{content:none}
+ .rt td:first-child{justify-content:flex-start;text-align:left}
+ .rt td:first-child::before{content:none}
+ .row .grow{flex-basis:100%}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rt td:last-child:not(:first-child){justify-content:flex-end}
+ .rt td[colspan]{display:block;text-align:center}
+}
+body[data-anim=off] *,body[data-anim=off] *::before,body[data-anim=off] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -143,9 +260,17 @@ const RANKS=["участник","мл. модератор","ст. модерат
 const $=(s,e=document)=>e.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const S={me:null,chat:null,tab:"overview",q:"",page:0,flt:"all",sort:"rank"};
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function applyPrefs(){
+  const m=store.get("cry_menu","side");
+  document.body.dataset.menu=["side","rail","top"].includes(m)?m:"side";
+  document.body.dataset.anim=store.get("cry_anim","on")==="off"?"off":"on";
+}
+const ANIM=()=>document.body.dataset.anim!=="off"&&!matchMedia("(prefers-reduced-motion:reduce)").matches;
+applyPrefs();
 const fmt=t=>t?new Date(t*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 const until=t=>(!t||t<0)?"навсегда":"до "+fmt(t);
-const P={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",users:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",ban:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",broom:"M14 4l6 6-8 8-6-6zM4 20l4-4",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",cog:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z",key:"M15 7a4 4 0 1 1-3.9 5H4v3h3v-2h2v-1h2.1A4 4 0 0 1 15 7z",server:"M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",msg:"M4 5h16v11H9l-5 4z",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",warn:"M12 3l10 18H2zM12 10v5M12 18h.01",mute:"M11 5L6 9H3v6h3l5 4zM17 9l4 6M21 9l-4 6",menu:"M4 6h16M4 12h16M4 18h16",chev:"M7 10l5 5 5-5",plus:"M12 5v14M5 12h14",star:"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z",enter:"M15 3h4v18h-4M10 8l4 4-4 4M14 12H3"};
+const P={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",users:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",ban:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",broom:"M14 4l6 6-8 8-6-6zM4 20l4-4",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",cog:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z",key:"M15 7a4 4 0 1 1-3.9 5H4v3h3v-2h2v-1h2.1A4 4 0 0 1 15 7z",server:"M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",msg:"M4 5h16v11H9l-5 4z",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",warn:"M12 3l10 18H2zM12 10v5M12 18h.01",mute:"M11 5L6 9H3v6h3l5 4zM17 9l4 6M21 9l-4 6",menu:"M4 6h16M4 12h16M4 18h16",chev:"M7 10l5 5 5-5",plus:"M12 5v14M5 12h14",star:"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z",enter:"M15 3h4v18h-4M10 8l4 4-4 4M14 12H3",layout:"M4 5h16v14H4zM9 5v14"};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24"><path d="${P[n]||""}"/></svg>`;
 const init=s=>esc(([...String(s||"?").replace(/^@/,"").trim()][0]||"?").toUpperCase());
 
@@ -193,27 +318,90 @@ function render(){
   const groups=has?[...NAV]:[];
   if(sup)groups.push(["Сервер бота",[["admin","Админка","server"]]]);
   const cur=S.me.chats.find(c=>c.chat_id==S.chat);
+  lastKey="";
+  const opts=S.me.chats.map(c=>`<option value="${c.chat_id}" ${c.chat_id==S.chat?"selected":""}>${esc(c.title||c.chat_id)} · ${c.rank} ранг</option>`).join("");
+  const bn=(has?["overview","members","punish","settings"]:["admin"]).map(k=>{for(const g of groups)for(const t of g[1])if(t[0]===k)return t}).filter(Boolean);
+  const bnav=`<div id="bnav">${bn.map(t=>`<a href="#" data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${ic(t[2])}<span>${t[1].replace("Настройки чата","Настройки")}</span></a>`).join("")}<a href="#" id="more" class="${bn.some(t=>t[0]===S.tab)?"":"on"}">${ic("menu")}<span>Ещё</span></a></div>`;
   app.innerHTML=`<div id="shell"><aside>
-   <div class="brand">${ic("shield")}CRYMODER<small>v${esc(S.me.version||"")}</small></div>
+   <div class="brand">${ic("shield")}<span class="lbl">CRYMODER</span><small>v${esc(S.me.version||"")}</small></div>
    ${has?`<label class="guild"><div class="ava">${init(cur&&cur.title)}</div><div style="min-width:0"><b>${esc(cur?cur.title||cur.chat_id:"Чат")}</b><span>${cur?cur.rank+" ранг":""}</span></div><span class="chev">${ic("chev")}</span>
-   <select id="chatsel" aria-label="Выбор чата">${S.me.chats.map(c=>`<option value="${c.chat_id}" ${c.chat_id==S.chat?"selected":""}>${esc(c.title||c.chat_id)} · ${c.rank} ранг</option>`).join("")}</select></label>`:""}
-   <nav>${groups.map(g=>`<h4>${g[0]}</h4>`+g[1].map(t=>`<a href="#" data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${ic(t[2])}${t[1]}</a>`).join("")).join("")}</nav>
-   <div class="me"><div class="ava sm">${init(S.me.name)}</div><div><b>${esc(S.me.name)}</b><span>${S.me.is_owner?"владелец":S.me.is_super?"админ панели":"модератор"}</span></div><button id="out" title="Выйти" aria-label="Выйти">${ic("out")}</button></div>
-  </aside><div id="scrim"></div><div id="wrap"><div id="top"><button id="burger" aria-label="Меню">${ic("menu")}</button><b>CRYMODER</b></div><main><div class="ph"><h1 id="h1"></h1><p id="h1s"></p></div><div id="view"></div></main></div></div>`;
-  if($("#chatsel"))$("#chatsel").onchange=e=>{S.chat=+e.target.value;S.page=0;S.q="";S.flt="all";render()};
-  $("#out").onclick=logout;
+   <select class="chatsel" aria-label="Выбор чата">${S.me.chats.map(c=>`<option value="${c.chat_id}" ${c.chat_id==S.chat?"selected":""}>${esc(c.title||c.chat_id)} · ${c.rank} ранг</option>`).join("")}</select></label>`:""}
+   <nav>${groups.map(g=>`<h4>${g[0]}</h4>`+g[1].map(t=>`<a href="#" data-t="${t[0]}" class="${S.tab===t[0]?"on":""}">${ic(t[2])}<span class="lbl">${t[1]}</span></a>`).join("")).join("")}</nav>
+   <div class="me"><div class="ava sm">${init(S.me.name)}</div><div><b>${esc(S.me.name)}</b><span>${S.me.is_owner?"владелец":S.me.is_super?"админ панели":"модератор"}</span></div><button id="menubtn" title="Вид панели" aria-label="Вид панели">${ic("layout")}</button><button id="out" title="Выйти" aria-label="Выйти">${ic("out")}</button></div>
+  </aside><div id="scrim"></div><div id="wrap"><div id="top"><button id="burger" aria-label="Меню">${ic("menu")}</button>${has?`<label class="guild"><div class="ava sm">${init(cur&&cur.title)}</div><b>${esc(cur?cur.title||cur.chat_id:"Чат")}</b><span class="chev">${ic("chev")}</span><select class="chatsel" aria-label="Выбор чата">${opts}</select></label>`:`<b>CRYMODER</b>`}</div><main><div class="ph"><h1 id="h1"></h1><p id="h1s"></p></div><div id="view"></div></main></div>${bnav}</div>`;
+  document.querySelectorAll(".chatsel").forEach(el=>el.onchange=e=>{S.chat=+e.target.value;S.page=0;S.q="";S.flt="all";render()});
+  $("#out").onclick=logout;$("#menubtn").onclick=menuDialog;
   $("#burger").onclick=()=>document.body.classList.toggle("nav");$("#scrim").onclick=()=>document.body.classList.remove("nav");
-  document.querySelectorAll("nav a").forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.t;S.page=0;render()});
+  if($("#more"))$("#more").onclick=e=>{e.preventDefault();document.body.classList.add("nav")};
+  document.querySelectorAll("nav a[data-t],#bnav a[data-t]").forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.t;S.page=0;render()});
   const t=TITLES[S.tab]||["",""];$("#h1").textContent=t[0];$("#h1s").textContent=t[1];
   show();
 }
 async function logout(){try{await api("/logout",{})}catch(e){}S.me=null;render()}
+let lastKey="";
 async function show(){
   const v=$("#view");if(!v||(!S.chat&&S.tab!=="admin"))return;
+  // анимация и скелетон — только при смене экрана; перезагрузка после действия обновляет без мерцания
+  const key=[S.tab,S.chat,S.sub,S.page,S.flt,S.sort].join("|"),fresh=key!==lastKey,go=fresh&&ANIM();
+  lastKey=key;
+  if(fresh)v.innerHTML=`<div class="sk"></div><div class="sk" style="height:150px"></div><div class="sk"></div>`;
   try{await VIEWS[S.tab](v)}catch(e){if(e.message!=="auth")v.innerHTML=`<div class="card empty">${esc(e.message)}</div>`}
+  v.classList.toggle("enter",go);
+  if(go)polish($("#sub",v)||v);
+  labelTables(v);
 }
+// поэтапное появление блоков и счётчики
+function polish(root){
+  const items=[];
+  [...root.children].forEach(c=>{if(c.classList.contains("grid")||c.classList.contains("two"))items.push(...c.children);else items.push(c)});
+  items.forEach((el,i)=>{el.classList.add("anim");el.style.setProperty("--i",Math.min(i,12))});
+  root.querySelectorAll("b[data-n]").forEach(countUp);
+}
+function countUp(el){
+  const n=+el.dataset.n;if(!(n>0))return;
+  const t0=performance.now(),d=750;el.textContent="0";
+  const f=t=>{const p=Math.min(1,(t-t0)/d);el.textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};
+  requestAnimationFrame(f);
+}
+// подписи ячеек для карточного вида таблиц на телефоне
+function labelTables(root){
+  root.querySelectorAll("table").forEach(t=>{
+    const h=[...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());
+    if(!h.length)return;
+    t.classList.add("rt");
+    t.querySelectorAll("tbody tr").forEach(r=>[...r.children].forEach((td,i)=>{if(!td.hasAttribute("colspan"))td.dataset.l=h[i]||""}));
+  });
+}
+function menuDialog(){
+  const d=$("#dlg"),m=document.body.dataset.menu,on=document.body.dataset.anim!=="off";
+  const O=[["side","Боковое"],["rail","Компактное"],["top","Верхнее"]];
+  d.innerHTML=`<form method="dialog"><h3 style="margin:0 0 4px">Вид панели</h3><p class="mute" style="margin:0 0 12px">Выбор сохраняется в этом браузере. На телефоне меню всегда нижнее.</p>
+  <div class="opts">${O.map(o=>`<label class="opt"><input type="radio" name="menu" value="${o[0]}" ${m===o[0]?"checked":""}><div class="pv ${o[0]}"><i></i></div><span>${o[1]}</span></label>`).join("")}</div>
+  <div class="set" style="border:0"><div>Анимации<small>Переходы, счётчики, появление блоков</small></div><div class="c"><input type="checkbox" class="sw" id="anm" ${on?"checked":""}></div></div>
+  <div class="row" style="margin:12px 0 0;justify-content:flex-end"><button class="pri" value="ok">Готово</button></div></form>`;
+  d.querySelectorAll("[name=menu]").forEach(r=>r.onchange=()=>{store.set("cry_menu",r.value);applyPrefs()});
+  $("#anm",d).onchange=e=>{store.set("cry_anim",e.target.checked?"on":"off");applyPrefs()};
+  d.onclose=null;d.returnValue="";d.showModal();
+}
+// ripple на кнопках и пунктах меню
+document.addEventListener("pointerdown",e=>{
+  if(!ANIM())return;
+  const el=e.target.closest("button,nav a,#bnav a");if(!el||el.disabled)return;
+  const r=el.getBoundingClientRect(),s=Math.max(r.width,r.height)*2,x=document.createElement("span");
+  x.className="rip";x.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;
+  el.appendChild(x);setTimeout(()=>x.remove(),600);
+},{passive:true});
+// свайп: от левого края — открыть меню, влево — закрыть
+let tx=0,ty=0;
+addEventListener("touchstart",e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY},{passive:true});
+addEventListener("touchend",e=>{
+  const t=e.changedTouches[0],dx=t.clientX-tx;
+  if(innerWidth>900||Math.abs(t.clientY-ty)>60)return;
+  if(dx>70&&tx<28)document.body.classList.add("nav");
+  else if(dx<-70&&document.body.classList.contains("nav"))document.body.classList.remove("nav");
+},{passive:true});
 const rankBadge=r=>r?`<span class="chip ok">${ic("star").replace('class="ic"','class="ic" style="width:12px;height:12px"')}${RANKS[r]} (${r})</span>`:"";
-const stat=(n,l,i,c="")=>`<div class="card stat"><div class="ico ${c}">${ic(i)}</div><div><b>${n}</b><span>${l}</span></div></div>`;
+const stat=(n,l,i,c="")=>`<div class="card stat"><div class="ico ${c}">${ic(i)}</div><div><b${typeof n==="number"?` data-n="${n}"`:""}>${n}</b><span>${l}</span></div></div>`;
 const personCell=m=>`<div class="who"><div class="ava sm">${init(m.name)}</div><div><b>${esc(m.name)}</b>${m.is_bot?` <span class="chip">бот</span>`:""}${m.username?` <span class="mute">@${esc(m.username)}</span>`:""}<br><span class="mute">${m.user_id}</span></div></div>`;
 
 const VIEWS={
@@ -223,8 +411,8 @@ async overview(v){
   const gap=o.tg_members&&o.tg_members>o.members+2;
   v.innerHTML=(gap?`<div class="note">${ic("users")}<span>Бот знает <b>${o.members}</b> из <b>${o.tg_members}</b> участников. Telegram не отдаёт полный список: остальные появятся, когда напишут или вступят.</span><button id="sync" class="pri">${ic("refresh")}Обновить список</button></div>`:"")+
   `<div class="grid">${stat(o.members+(o.tg_members?` <small class="mute" style="font-size:13px;font-weight:400">из ${o.tg_members}</small>`:""),"Участников","users")}${stat(o.msgs_today,"Сообщений сегодня","msg")}${stat(o.msgs_week,"Сообщений за 7 дней","msg")}${stat(o.staff,"Модераторов","shield","ok")}${stat(o.bans,"Банов","ban","bad")}${stat(o.mutes,"Мутов","mute","warn")}${stat(o.warns,"Предупреждений","warn","warn")}${stat(`+${st.flow.joined} / −${st.flow.left}`,"Вошли / вышли за 7 дней","enter")}</div>
-  <div class="two"><div class="card"><h3>Сообщения за 14 дней</h3><div class="bars">${st.activity.map(a=>`<div title="${a.day}: ${a.msgs}"><i style="height:${Math.round(a.msgs/mx*100)}%"></i><small>${a.day.slice(8)}</small></div>`).join("")}</div></div>
-  <div class="card"><h3>Самые активные за неделю</h3>${st.top.length?`<ul class="top">${st.top.map(t=>`<li><div class="ava sm">${init(t.name)}</div><div style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</div><div class="bar"><i style="width:${Math.round(t.msgs/topmax*100)}%"></i></div><b>${t.msgs}</b></li>`).join("")}</ul>`:`<div class="empty">Пока нет сообщений</div>`}</div></div>
+  <div class="two"><div class="card"><h3>Сообщения за 14 дней</h3><div class="bars">${st.activity.map((a,k)=>`<div title="${a.day}: ${a.msgs}"><i style="height:${Math.round(a.msgs/mx*100)}%;--k:${k}"></i><small>${a.day.slice(8)}</small></div>`).join("")}</div></div>
+  <div class="card"><h3>Самые активные за неделю</h3>${st.top.length?`<ul class="top">${st.top.map((t,k)=>`<li><div class="ava sm">${init(t.name)}</div><div style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</div><div class="bar"><i style="width:${Math.round(t.msgs/topmax*100)}%;--k:${k}"></i></div><b>${t.msgs}</b></li>`).join("")}</ul>`:`<div class="empty">Пока нет сообщений</div>`}</div></div>
   <div class="card"><div class="row"><b style="font-size:16px">${esc(o.title)}</b><span class="chip">код: ${esc(o.code)}</span><span class="chip acc">ваш ранг: ${o.my_rank}</span></div>
   <div class="row tight"><span>Чат сейчас: <b>${o.chat_open?"открыт":"закрыт"}</b></span><button id="tog">${o.chat_open?"Закрыть чат":"Открыть чат"}</button><button id="am" class="dng">Амнистия: снять все баны</button><button id="sync2">${ic("refresh")}Обновить участников</button></div></div>`;
   $("#tog").onclick=()=>run(`/chats/${S.chat}/chat_open`,{open:!o.chat_open});
@@ -237,7 +425,7 @@ async members(v){
   v.innerHTML=`<div class="row"><input id="q" type="text" placeholder="Поиск: имя, @ник или ID" value="${esc(S.q)}" class="grow"><button id="go" class="pri">Найти</button>
   <select id="sort" aria-label="Сортировка">${[["rank","По рангу"],["msgs","По сообщениям"],["seen","По активности"],["joined","По дате входа"],["name","По имени"]].map(s=>`<option value="${s[0]}" ${S.sort===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select>
   <button id="sync">${ic("refresh")}Обновить список</button></div>
-  <div class="row">${F.map(f=>`<button class="fchip ${S.flt===f[0]?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("")}<span class="mute" style="margin-left:auto">Найдено: ${d.total}</span></div>
+  <div class="row fl">${F.map(f=>`<button class="fchip ${S.flt===f[0]?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("")}<span class="mute" style="margin-left:auto">Найдено: ${d.total}</span></div>
   <div class="card tablewrap"><table><thead><tr><th>Участник</th><th>Сообщений</th><th>Последняя активность</th><th>Статус</th><th></th></tr></thead><tbody>
   ${d.items.map(m=>`<tr><td>${personCell(m)}</td><td>${m.msgs}</td><td>${fmt(m.last_seen)}</td>
   <td>${rankBadge(m.rank)}${m.warns?`<span class="chip warn">${m.warns} вн.</span>`:""}${m.muted?`<span class="chip bad">мут</span>`:""}</td>
@@ -370,9 +558,9 @@ function ctl(s){
   return`<textarea rows=4 ${k}>${esc(s.value)}</textarea>`;
 }
 async function syncMembers(btn){
-  if(btn)btn.disabled=true;
+  if(btn){btn.disabled=true;btn.classList.add("spin")}
   toast("Обновляю список участников…");
-  try{await run(`/chats/${S.chat}/members/sync`,{})}finally{if(btn)btn.disabled=false}
+  try{await run(`/chats/${S.chat}/members/sync`,{})}finally{if(btn){btn.disabled=false;btn.classList.remove("spin")}}
 }
 const rankField=()=>({name:"rank",label:"Ранг",type:"select",options:RANKS.map((r,i)=>[i,`${i} — ${r}`]).slice(1)});
 async function changeRank(u,n){const r=await ask("Ранг: "+n,[{name:"rank",label:"Новый ранг (0 — снять модератора)",type:"select",options:RANKS.map((r,i)=>[i,`${i} — ${r}`]).filter(x=>x[0]<5)}]);if(r)run(`/chats/${S.chat}/action`,{action:"rank",user_id:u,rank:+r.rank})}
