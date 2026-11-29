@@ -1,11 +1,12 @@
 """Веб-панель: вход по одноразовой ссылке из бота, JSON API и статическая страница."""
+import re
 import secrets
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
-from .. import __version__, commands, registry  # commands: чтобы заполнить реестр команд
+from .. import __version__, badwords, commands, fun, modules, registry  # commands: заполняет реестр команд
 from ..core import DISABLED, SETTINGS, Core
 from ..utils import now, take_period
 
@@ -180,6 +181,49 @@ def create_app(core: Core) -> FastAPI:
         return [{"code": c.code, "title": c.title, "section": c.section, "number": c.number,
                  "default": c.default_rank, "rank": core.required_rank(chat_id, c.code)}
                 for c in registry.COMMANDS.values() if c.phrases]
+
+    @app.get("/api/chats/{chat_id}/modules")
+    async def get_modules(chat_id: int, uid: int = Depends(current_user)):
+        require_chat(chat_id, uid)
+        out = []
+        for m in modules.MODULES.values():
+            cmds = [{"code": c.code, "title": c.title, "number": c.number, "phrases": list(c.phrases),
+                     "default": c.default_rank, "rank": core.required_rank(chat_id, c.code),
+                     "enabled": core.required_rank(chat_id, c.code) < DISABLED}
+                    for c in registry.COMMANDS.values() if c.section == m.section and c.phrases]
+            out.append({"code": m.code, "title": m.title, "desc": m.desc, "enabled": core.module_on(chat_id, m.code),
+                        "commands": cmds})
+        custom = [{"trigger": r["trigger"], "template": r["template"]} for r in core.db.query(
+            "SELECT trigger,template FROM rp_cmds WHERE chat_id=? ORDER BY trigger", (chat_id,))]
+        return {"modules": out, "rp_custom": custom}
+
+    @app.post("/api/chats/{chat_id}/modules")
+    async def post_module(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        require_access(chat_id, uid, "модуль вкл выкл")
+        r = core.set_module(chat_id, str(body.get("code", "")), bool(body.get("enabled")), uid, "web")
+        return {"ok": r.ok, "text": _plain(r.text)}
+
+    @app.post("/api/chats/{chat_id}/modules/command")
+    async def post_module_command(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        """Включить / выключить одну команду модуля (выключенная команда = ранг 6)."""
+        require_access(chat_id, uid, "модуль вкл выкл")
+        c = registry.COMMANDS.get(str(body.get("code", "")))
+        if not c or c.section not in modules.BY_SECTION:
+            raise HTTPException(400, "Команда не принадлежит модулю")
+        r = core.set_access(chat_id, c.code, DISABLED if not body.get("enabled") else c.default_rank, uid, "web")
+        return {"ok": r.ok, "text": _plain(r.text)}
+
+    @app.post("/api/chats/{chat_id}/rp")
+    async def post_rp(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        require_access(chat_id, uid, "рп добавить")
+        r = fun.save_rp(core, chat_id, uid, str(body.get("trigger", "")), str(body.get("template", "")), "web")
+        return {"ok": r.ok, "text": _plain(r.text)}
+
+    @app.post("/api/chats/{chat_id}/rp/remove")
+    async def remove_rp(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        require_access(chat_id, uid, "рп удалить")
+        r = fun.remove_rp(core, chat_id, uid, str(body.get("trigger", "")), "web")
+        return {"ok": r.ok, "text": _plain(r.text)}
 
     # ---------- изменения ----------
     @app.post("/api/chats/{chat_id}/action")
@@ -358,6 +402,26 @@ def create_app(core: Core) -> FastAPI:
     async def admin_audit(uid: int = Depends(current_user)):
         require_super(uid)
         return core.global_audit(200)
+
+    @app.get("/api/admin/words")
+    async def admin_words(uid: int = Depends(current_user)):
+        require_super(uid)
+        return {"builtin": len(badwords.BASE), "words": core.global_words(), "can_edit": is_owner(uid)}
+
+    @app.post("/api/admin/words")
+    async def admin_word_add(body: dict = Body(...), uid: int = Depends(current_user)):
+        require_owner(uid)
+        w = str(body.get("word", "")).lower().replace("ё", "е").strip()
+        if not re.fullmatch(r"[\w\-]{2,40}\*?", w):
+            raise HTTPException(400, "Слово: 2–40 символов, «*» на конце — по началу слова")
+        core.add_global_word(w, uid)
+        return {"ok": True, "text": f"Слово «{w}» добавлено в общую базу"}
+
+    @app.post("/api/admin/words/remove")
+    async def admin_word_remove(body: dict = Body(...), uid: int = Depends(current_user)):
+        require_owner(uid)
+        ok = core.del_global_word(str(body.get("word", "")).lower().strip())
+        return {"ok": ok, "text": "Слово убрано" if ok else "Такого слова нет среди добавленных"}
 
     @app.get("/api/admin/users")
     async def admin_users(q: str = "", uid: int = Depends(current_user)):

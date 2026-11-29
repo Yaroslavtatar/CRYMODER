@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from aiogram.types import ChatPermissions
 
-from . import registry
+from . import modules, registry
 from .utils import spawn
 from .utils import FOREVER, esc, fmt_duration, fmt_until, full_name, mention, now, today_str, day_ago
 
@@ -54,10 +54,15 @@ SETTINGS = {
     "antilink": ("bool", 0, "Автомодерация: удалять любые ссылки и предупреждать"),
     "antiinvite": ("bool", 1, "Автомодерация: удалять инвайт-ссылки и предупреждать"),
     "badwords": ("bool", 1, "Автомодерация: фильтр запрещённых слов"),
+    "global_badwords": ("bool", 1, "Автомодерация: общая база запрещённых слов сервера"),
     "captcha": ("bool", 1, "Капча для новых участников"),
     "captcha_timeout": ("int", 120, "Капча: время на прохождение, секунд"),
     "delete_service": ("bool", 0, "Удалять служебные сообщения о входе и выходе"),
 }
+
+# включённость модулей (Развлечения, РП, Заметки…) — отдельная вкладка панели, не «Настройки чата»
+for _m in modules.MODULES.values():
+    SETTINGS[modules.setting_key(_m.code)] = ("bool", int(_m.default), f"Модуль «{_m.title}»")
 
 # допустимые границы числовых настроек: ключ -> (мин, макс)
 RANGES = {"warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600)}
@@ -91,6 +96,7 @@ class Core:
         self._admin_sync: dict[int, float] = {}
         self._tg_counts: dict[int, int] = {}
         self._words: dict[int, list[str]] = {}
+        self._gwords: list[str] | None = None
 
     @property
     def owners(self) -> frozenset:
@@ -291,6 +297,8 @@ class Core:
     def all_settings(self, chat_id: int) -> list[dict]:
         out = []
         for k, (typ, default, desc) in SETTINGS.items():
+            if k.startswith("mod_"):
+                continue
             out.append({"key": k, "type": typ, "value": self.get(chat_id, k), "default": default, "desc": desc})
         return out
 
@@ -955,6 +963,35 @@ class Core:
         self.db.execute("DELETE FROM badwords WHERE chat_id=? AND word=?", (chat_id, word))
         self._words.pop(chat_id, None)
         return had
+
+    # ---------- общая база слов сервера ----------
+    def global_words(self) -> list[str]:
+        """Слова, добавленные владельцем сервера (сверх встроенной базы badwords.BASE)."""
+        if self._gwords is None:
+            self._gwords = [r["word"] for r in self.db.query("SELECT word FROM global_words ORDER BY word")]
+        return self._gwords
+
+    def add_global_word(self, word: str, by: int) -> None:
+        self.db.execute("INSERT OR IGNORE INTO global_words(word,added_by,at) VALUES(?,?,?)", (word, by, now()))
+        self._gwords = None
+
+    def del_global_word(self, word: str) -> bool:
+        had = bool(self.db.one("SELECT 1 FROM global_words WHERE word=?", (word,)))
+        self.db.execute("DELETE FROM global_words WHERE word=?", (word,))
+        self._gwords = None
+        return had
+
+    # ---------- модули ----------
+    def module_on(self, chat_id: int, code: str) -> bool:
+        return bool(self.get(chat_id, modules.setting_key(code)))
+
+    def set_module(self, chat_id: int, code: str, on: bool, by: int, source="chat") -> Result:
+        m = modules.MODULES.get(code)
+        if not m:
+            return ERR("Неизвестный модуль")
+        self.put(chat_id, modules.setting_key(code), int(on))
+        self.audit(chat_id, by, "модуль", f"{code}: {'вкл' if on else 'выкл'}", source)
+        return OK(f"Модуль «{esc(m.title)}» {'включён' if on else 'выключен'}.")
 
     # ---------- капча ----------
     def captcha_add(self, chat_id: int, user_id: int, message_id: int, expires_at: int) -> None:

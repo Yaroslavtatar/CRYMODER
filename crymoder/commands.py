@@ -6,7 +6,7 @@ import secrets
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyParameters
 
-from . import registry
+from . import modules, registry
 from .handlers import settings as settings_ui
 from .core import DISABLED, RANK_NAMES, Core
 from .registry import COMMANDS, cmd, find_command, resolve_code
@@ -1466,14 +1466,14 @@ async def _as_result(r):
 
 # ============================================================ автомодерация
 
-_WORD_RE = re.compile(r"^[\w\-]{2,40}$")
+_WORD_RE = re.compile(r"^[\w\-]{2,40}\*?$")
 
 
 @cmd("слово добавить", "Добавить слово в фильтр", "Автомодерация", 2, ["addword", "+слово"], log=True)
 async def h_addword(ctx: Ctx):
     w = norm(ctx.tokens[0]) if ctx.tokens else ""
     if not _WORD_RE.match(w):
-        return await ctx.err("Формат: +слово {слово} — одно слово, 2–40 символов.")
+        return await ctx.err("Формат: +слово {слово} или {основа*} — одно слово, 2–40 символов.")
     ctx.core.add_word(ctx.chat_id, w)
     ctx.core.audit(ctx.chat_id, ctx.uid, "+слово", w, "chat")
     await ctx.reply(f"✅ Слово <code>{esc(w)}</code> добавлено в фильтр.")
@@ -1524,6 +1524,14 @@ HELP = (
     "<b>Статистика:</b> топ, стата неделя, моя стата, чат инфо, олды, новички\n"
     "<b>Профиль:</b> профиль, +ник, +звание, +девиз, о себе, /id\n"
     "<b>Репутация:</b> «+» или «-» в ответ на сообщение, рейтинг\n"
+    "<b>Модули:</b> модули, +модуль {название}, -модуль {название} — каждый модуль можно выключить целиком, "
+    "а отдельные команды — через «дк {команда} 6»\n"
+    "<b>Развлечения:</b> !кто {…}, !шанс, !инфа, !шар, !выбери а или б, !монетка, !когда, !оцени, !пара, !ролл, "
+    "!кубик\n"
+    "<b>РП:</b> обнять, поцеловать, ударить… (ответом или @ником), рп — список, +рп {команда} {шаблон} — своя\n"
+    "<b>Прочие модули:</b> заметки, закладки, !таймер 10m {текст}, !брак, развод, !дуэль, !репорт, "
+    "!розыгрыш, !наградить\n"
+    "<b>Общая база слов:</b> включается в /settings; +глслово / -глслово — для администраторов сервера\n"
     "<b>Веб-панель:</b> «панель» — пришлю ссылку для входа.\n"
     "Префиксы: «!», «.», «/», «Ирис». Команды модерации работают и без префикса. "
     "Админы Telegram с правом блокировки автоматически получают 2 ранг.")
@@ -1536,6 +1544,8 @@ async def h_help(ctx: Ctx):
 
 # ============================================================ диспетчер
 
+from . import extra, fun  # noqa: E402,F401  (регистрируют команды модулей; после основных команд)
+
 registry.rebuild_index()
 
 _PREFIX = re.compile(r"^(?:[!./]|(?:ирис|ириска)[,:]?\s+)", re.I)
@@ -1543,11 +1553,16 @@ _BANG = re.compile(r"^(!{2,5})(модер|админ)(?=\s|$)", re.I)
 _REP_RE = re.compile(r"^(\++|-+|\+\d+|-\d+|\*\d*|\^\d*)$")
 
 
-def unprefixed_ok(c, phrase: str, has_args: bool) -> bool:
+def unprefixed_ok(c, phrase: str, has_args: bool, args=()) -> bool:
     """Без префикса: модераторские команды, «+/-»-команды, точные фразы без аргументов («кто админ», «топ»)
-    и статистика. Обычные слова с аргументами («ник Вася») требуют префикса, чтобы не ловить болтовню."""
+    и статистика. Обычные слова с аргументами («ник Вася») требуют префикса, чтобы не ловить болтовню.
+    РП («обнять» в ответ на сообщение или «обнять @ник») работает без префикса; остальные модули — только с ним."""
     if phrase[:1] in "+-":
         return True
+    if c.section == "РП":
+        return len(args) <= 1 and all(a.startswith("@") for a in args)
+    if c.section in modules.BY_SECTION:
+        return False
     if phrase in AMBIGUOUS:
         return False
     if c.code == "стата":
@@ -1591,9 +1606,11 @@ async def handle_message(core: Core, bot, msg) -> bool:
     line_norm = norm(first)
     c, n = find_command(line_norm)
     if not c:
+        if in_group:
+            return await fun.custom_rp(core, bot, msg, lines, first, prefixed)   # свои РП-команды чата
         return False
     phrase = " ".join(line_norm.split()[:n])
-    if not prefixed and not unprefixed_ok(c, phrase, len(first.split()) > n):
+    if not prefixed and not unprefixed_ok(c, phrase, len(first.split()) > n, first.split()[n:]):
         return False
     toks = first.split()[n:]
     ctx = Ctx(core, bot, msg, toks, lines, prefixed, bang, phrase)
@@ -1602,6 +1619,9 @@ async def handle_message(core: Core, bot, msg) -> bool:
         core.ensure_chat(ctx.chat_id, msg.chat.title or "")
         if not core.creator_of(ctx.chat_id):
             await core.maybe_sync_admins(ctx.chat_id)
+        mod = modules.BY_SECTION.get(c.section)
+        if mod and not core.module_on(ctx.chat_id, mod.code):
+            return True                    # модуль выключен в этом чате — молчим
         if not core.has_access(ctx.chat_id, ctx.uid, c.code):
             if prefixed:
                 await ctx.reply("⛔ Недостаточно прав для этой команды.")
