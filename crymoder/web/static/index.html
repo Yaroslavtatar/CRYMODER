@@ -372,6 +372,30 @@ function labelTables(root){
     t.querySelectorAll("tbody tr").forEach(r=>[...r.children].forEach((td,i)=>{if(!td.hasAttribute("colspan"))td.dataset.l=h[i]||""}));
   });
 }
+async function cmdDialog(code,title){
+  let c;try{c=await api(`/chats/${S.chat}/cmdcfg?code=${encodeURIComponent(code)}`)}catch(e){if(e.message!=="auth")toast(e.message,true);return}
+  const d=$("#dlg"),chk=(n,t,v)=>`<label class="set" style="border:0;display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" class="sw" name="${n}" ${v?"checked":""}><span>${t}</span></label>`;
+  const cd=[[0,"Отключён"],[5,"5 секунд"],[30,"30 секунд"],[60,"1 минута"],[300,"5 минут"],[900,"15 минут"],[3600,"1 час"],[86400,"1 сутки"]];
+  if(!cd.some(o=>o[0]===c.cooldown))cd.push([c.cooldown,c.cooldown+" с"]);
+  d.innerHTML=`<form method="dialog"><h3 style="margin:0 0 2px">${esc(c.title)} — редактирование команды</h3><p class="mute" style="margin:0 0 8px">${esc(c.phrases.slice(0,4).join(", "))}</p>
+  <div class="sect">Права доступа и выполнение</div>
+  <label>Минимальный ранг</label><select name="rank">${[0,1,2,3,4,5,6].map(r=>`<option value="${r}" ${r===c.rank?"selected":""}>${r===6?"выключена":r===0?"0 — все":r+" — "+RANKS[r]}</option>`).join("")}</select>
+  <label>Максимальный ранг (выше — команда недоступна)</label><select name="max_rank">${[0,1,2,3,4,5].map(r=>`<option value="${r}" ${r===c.max_rank?"selected":""}>${r===5?"5 — без ограничений":r+" — "+RANKS[r]}</option>`).join("")}</select>
+  ${chk("hidden","Скрытая команда (не отображается в списке команд модуля)",c.hidden)}
+  ${chk("delete_msg","Удалять сообщение с вызовом команды",c.delete_msg)}
+  <label>Кулдаун</label><select name="cooldown">${cd.map(o=>`<option value="${o[0]}" ${o[0]===c.cooldown?"selected":""}>${o[1]}</option>`).join("")}</select>
+  <label>Область кулдауна</label><select name="cd_scope"><option value="user" ${c.cd_scope==="user"?"selected":""}>По участнику</option><option value="chat" ${c.cd_scope==="chat"?"selected":""}>На весь чат</option></select>
+  <label>Разрешённые темы (ID через запятую; пусто — везде)</label><input type="text" name="allow_topics" value="${esc(c.allow_topics)}" placeholder="например 12, 15">
+  <label>Игнорируемые темы (ID через запятую)</label><input type="text" name="deny_topics" value="${esc(c.deny_topics)}">
+  <label>Участники, которым команда запрещена (ID через запятую)</label><input type="text" name="deny_users" value="${esc(c.deny_users)}">
+  <div class="row" style="margin:18px 0 0;justify-content:space-between"><button type="button" id="cr" class="dng">Сбросить</button><span><button type="button" id="cx">Отмена</button> <button class="pri" value="ok">Сохранить</button></span></div></form>`;
+  $("#cx",d).onclick=()=>d.close();
+  $("#cr",d).onclick=()=>{d.close();run(`/chats/${S.chat}/cmdcfg/reset`,{code})};
+  d.onclose=()=>{if(d.returnValue!=="ok")return;const f=n=>d.querySelector(`[name=${n}]`);
+    run(`/chats/${S.chat}/cmdcfg`,{code,rank:+f("rank").value,max_rank:+f("max_rank").value,hidden:f("hidden").checked,delete_msg:f("delete_msg").checked,
+      cooldown:+f("cooldown").value,cd_scope:f("cd_scope").value,allow_topics:f("allow_topics").value,deny_topics:f("deny_topics").value,deny_users:f("deny_users").value})};
+  d.returnValue="";d.showModal();
+}
 function menuDialog(){
   const d=$("#dlg"),m=document.body.dataset.menu,on=document.body.dataset.anim!=="off";
   const O=[["side","Боковое"],["rail","Компактное"],["top","Верхнее"]];
@@ -483,10 +507,11 @@ async modules(v){
   S.open=S.open||{};
   v.innerHTML=`<div class="row"><span class="mute grow">Переключатель модуля включает или выключает все его команды. Внутри можно отключить любую команду отдельно; ранг доступа — во вкладке «Доступ команд».</span></div>`+
   d.modules.map(m=>`<div class="card sgroup"><div class="set" style="border:0"><div><b>${esc(m.title)}</b><small>${esc(m.desc)}</small></div><div class="c"><button data-o="${m.code}">${S.open[m.code]?"Свернуть":"Команды ("+m.commands.length+")"}</button> <input type="checkbox" class="sw" data-m="${m.code}" ${m.enabled?"checked":""} aria-label="${esc(m.title)}"></div></div>
-  ${S.open[m.code]?`<div class="tablewrap"><table><tbody>${m.commands.map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${esc(c.phrases.slice(0,4).join(", "))}</span></td><td style="width:70px;text-align:right"><input type="checkbox" class="sw" data-c="${esc(c.code)}" ${c.enabled?"checked":""} aria-label="${esc(c.title)}"></td></tr>`).join("")}</tbody></table></div>`:""}
+  ${S.open[m.code]?`<div class="tablewrap"><table><tbody>${m.commands.map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${esc(c.phrases.slice(0,4).join(", "))}</span></td><td style="width:110px;text-align:right"><button data-g="${esc(c.code)}" data-t="${esc(c.title)}" title="Редактирование команды" aria-label="Редактирование команды">${ic("cog")}</button> <input type="checkbox" class="sw" data-c="${esc(c.code)}" ${c.enabled?"checked":""} aria-label="${esc(c.title)}"></td></tr>`).join("")}</tbody></table></div>`:""}
   ${m.code==="rp"&&S.open.rp?`<div class="sect">Свои РП-команды</div><div class="row"><button id="rpadd" class="pri">${ic("plus")}Добавить</button><span class="mute grow">{я} — автор, {ты} — цель, {обнял|обняла} — форма по полу автора</span></div>
   <div class="tablewrap"><table><tbody>${d.rp_custom.map(r=>`<tr><td><b>${esc(r.trigger)}</b><br><span class="mute">${esc(r.template)}</span></td><td style="text-align:right"><button class="dng" data-x="${esc(r.trigger)}">Удалить</button></td></tr>`).join("")||`<tr><td class="empty">Своих команд пока нет</td></tr>`}</tbody></table></div>`:""}</div>`).join("");
   v.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>{S.open[b.dataset.o]=!S.open[b.dataset.o];show()});
+  v.querySelectorAll("button[data-g]").forEach(b=>b.onclick=()=>cmdDialog(b.dataset.g,b.dataset.t));
   v.querySelectorAll("input[data-m]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/modules`,{code:el.dataset.m,enabled:el.checked},false));
   v.querySelectorAll("input[data-c]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/modules/command`,{code:el.dataset.c,enabled:el.checked},false));
   if($("#rpadd"))$("#rpadd").onclick=async()=>{const r=await ask("Своя РП-команда",[{name:"t",label:"Команда (одно слово)",ph:"кусь"},{name:"x",label:"Текст",ph:"{я} {укусил|укусила} {ты}"}]);if(r)run(`/chats/${S.chat}/rp`,{trigger:r.t,template:r.x})};
@@ -496,7 +521,8 @@ async access(v){
   const d=await api(`/chats/${S.chat}/access`);
   const secs=[...new Set(d.map(c=>c.section))];
   v.innerHTML=`<div class="row"><span class="mute grow">0 — всем, 6 — команда выключена. Изменения действуют и в чате, и в панели.</span><button id="rs" class="dng">Сбросить всё</button></div>`+
-  secs.map(s=>`<div class="sect">${esc(s)}</div><div class="card tablewrap"><table><tbody>${d.filter(c=>c.section===s).map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${c.number}. ${esc(c.code)}</span></td><td style="width:200px"><select data-c="${esc(c.code)}" style="width:100%">${[0,1,2,3,4,5,6].map(r=>`<option value="${r}" ${r===c.rank?"selected":""}>${r===6?"выключена":r===0?"0 — все":r+" — "+RANKS[r]}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>`).join("");
+  secs.map(s=>`<div class="sect">${esc(s)}</div><div class="card tablewrap"><table><tbody>${d.filter(c=>c.section===s).map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${c.number}. ${esc(c.code)}</span></td><td style="width:200px"><select data-c="${esc(c.code)}" style="width:100%">${[0,1,2,3,4,5,6].map(r=>`<option value="${r}" ${r===c.rank?"selected":""}>${r===6?"выключена":r===0?"0 — все":r+" — "+RANKS[r]}</option>`).join("")}</select></td><td style="width:44px;text-align:right"><button data-g="${esc(c.code)}" data-t="${esc(c.title)}" title="Редактирование команды" aria-label="Редактирование команды">${ic("cog")}</button></td></tr>`).join("")}</tbody></table></div>`).join("");
+  v.querySelectorAll("button[data-g]").forEach(b=>b.onclick=()=>cmdDialog(b.dataset.g,b.dataset.t));
   v.querySelectorAll("select[data-c]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/access`,{code:el.dataset.c,rank:+el.value},false));
   $("#rs").onclick=()=>confirm("Сбросить весь доступ команд к значениям по умолчанию?")&&run(`/chats/${S.chat}/access/reset`,{});
 },

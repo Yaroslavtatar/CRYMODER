@@ -99,7 +99,18 @@ CREATE TABLE IF NOT EXISTS timers(
   fire_at INTEGER, text TEXT);
 CREATE INDEX IF NOT EXISTS ix_timers ON timers(fire_at);
 CREATE TABLE IF NOT EXISTS marriages(
-  chat_id INTEGER, a INTEGER, b INTEGER, at INTEGER, PRIMARY KEY(chat_id, a, b));
+  chat_id INTEGER, a INTEGER, b INTEGER, at INTEGER, title TEXT DEFAULT '', about TEXT DEFAULT '',
+  top_hidden INTEGER DEFAULT 0, divorced_at INTEGER DEFAULT 0, divorced_by INTEGER DEFAULT 0,
+  paid_days INTEGER DEFAULT 0, PRIMARY KEY(chat_id, a, b));
+CREATE TABLE IF NOT EXISTS family_kids(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, a INTEGER, b INTEGER, name TEXT,
+  gender TEXT DEFAULT '', born_at INTEGER);
+CREATE INDEX IF NOT EXISTS ix_kids ON family_kids(chat_id, a, b);
+CREATE TABLE IF NOT EXISTS cmd_cfg(
+  chat_id INTEGER, code TEXT, hidden INTEGER DEFAULT 0, delete_msg INTEGER DEFAULT 0,
+  cooldown INTEGER DEFAULT 0, cd_scope TEXT DEFAULT 'user', max_rank INTEGER DEFAULT 5,
+  allow_topics TEXT DEFAULT '', deny_topics TEXT DEFAULT '', deny_users TEXT DEFAULT '',
+  PRIMARY KEY(chat_id, code));
 CREATE TABLE IF NOT EXISTS duels(
   chat_id INTEGER, user_id INTEGER, wins INTEGER DEFAULT 0, losses INTEGER DEFAULT 0,
   PRIMARY KEY(chat_id, user_id));
@@ -133,6 +144,12 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE msgs ADD COLUMN kind TEXT DEFAULT ''")
     if "checked_at" not in _cols(conn, "members"):
         conn.execute("ALTER TABLE members ADD COLUMN checked_at INTEGER DEFAULT 0")
+    mc = _cols(conn, "marriages")
+    for col, ddl in (("title", "TEXT DEFAULT ''"), ("about", "TEXT DEFAULT ''"), ("top_hidden", "INTEGER DEFAULT 0"),
+                     ("divorced_at", "INTEGER DEFAULT 0"), ("divorced_by", "INTEGER DEFAULT 0"),
+                     ("paid_days", "INTEGER DEFAULT 0")):
+        if col not in mc:
+            conn.execute(f"ALTER TABLE marriages ADD COLUMN {col} {ddl}")
     # раньше лимит предупреждений хранился как max_warns, теперь — warn_limit
     conn.execute("INSERT OR IGNORE INTO settings(chat_id,key,value) "
                  "SELECT chat_id,'warn_limit',value FROM settings WHERE key='max_warns'")
