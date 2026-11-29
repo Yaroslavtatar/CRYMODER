@@ -9,7 +9,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
 
-from .. import commands, extra
+from .. import commands, extra, marriage
 from ..config import Config
 from ..core import Core
 from ..utils import now, today_str
@@ -275,6 +275,7 @@ async def maintenance_loop(core: Core, bot: Bot):
             tick += 1
             if tick % 3 == 0:
                 core.maintenance()
+                marriage.cleanup()
             if tick % 360 == 0:  # раз в час
                 for r in core.db.query("SELECT chat_id FROM chats WHERE active=1"):
                     await core.sync_members(r["chat_id"], limit=100)   # админы + число участников + проверка статусов
@@ -292,5 +293,5 @@ async def maintenance_loop(core: Core, bot: Bot):
 def build_dispatcher(core: Core, config: Config | None = None) -> Dispatcher:
     """Один диспетчер на всё: настройки и капча (callback-кнопки), затем общий конвейер событий."""
     dp = Dispatcher(core=core, config=config)
-    dp.include_routers(settings.router, captcha.router, extra.router, router)
+    dp.include_routers(settings.router, captcha.router, marriage.router, extra.router, router)
     return dp

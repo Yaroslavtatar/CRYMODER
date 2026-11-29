@@ -1,5 +1,5 @@
-"""Модули в стиле Iris: заметки, закладки, таймеры, браки, дуэли, розыгрыши, репорты, награды.
-Кнопочные сценарии (брак, дуэль, розыгрыш) обрабатываются роутером `router` (callback_data: mr:/du:/gw:)."""
+"""Модули в стиле Iris: заметки, закладки, таймеры, дуэли, розыгрыши, репорты, награды.
+Кнопочные сценарии (дуэль, розыгрыш) обрабатываются роутером `router` (callback_data: du:/gw:); браки — в marriage.py."""
 import logging
 import random
 
@@ -187,86 +187,11 @@ async def fire_timers(core: Core, bot) -> int:
     return len(rows)
 
 
-# ============================================================ браки
-
-def _pair(a: int, b: int):
-    return (a, b) if a < b else (b, a)
-
-
-def _spouse(core: Core, chat_id: int, uid: int):
-    r = core.db.one("SELECT a,b,at FROM marriages WHERE chat_id=? AND (a=? OR b=?)", (chat_id, uid, uid))
-    return (r["b"] if r["a"] == uid else r["a"], r["at"]) if r else (None, 0)
-
-
-@cmd("брак", "Предложить брак", "Браки", 0, ["брак", "пожениться"])
-async def h_marry(ctx: Ctx):
-    ids, _ = await ctx.targets()
-    if not ids:
-        return await ctx.err("Ответьте на сообщение или укажите @ника: !брак @ник")
-    t = ids[0]
-    if t == ctx.uid or t == ctx.core.me_id:
-        return await ctx.err("Выберите другого человека.")
-    if _spouse(ctx.core, ctx.chat_id, ctx.uid)[0]:
-        return await ctx.err("Вы уже в браке. Сначала: развод")
-    if _spouse(ctx.core, ctx.chat_id, t)[0]:
-        return await ctx.err("Этот участник уже состоит в браке.")
-    await ctx.reply(f"💍 {ctx.core.m(t)}, {ctx.core.m(ctx.uid)} предлагает вам брак!",
-                    markup=_kb([("Согласиться 💞", f"mr:y:{ctx.uid}:{t}"), ("Отказать 💔", f"mr:n:{ctx.uid}:{t}")]))
-
-
-@router.callback_query(F.data.startswith("mr:"))
-async def on_marry(cq: CallbackQuery, core: Core):
-    _, ans, a, b = cq.data.split(":")
-    a, b = int(a), int(b)
-    msg = cq.message
-    if not msg:
-        return await cq.answer()
-    if cq.from_user.id != b:
-        return await cq.answer("Это предложение адресовано не вам.", show_alert=True)
-    chat = msg.chat.id
-    if ans == "y":
-        if _spouse(core, chat, a)[0] or _spouse(core, chat, b)[0]:
-            await _edit(msg, "💔 Один из участников уже в браке.")
-        else:
-            core.db.execute("INSERT OR IGNORE INTO marriages(chat_id,a,b,at) VALUES(?,?,?,?)", (chat, *_pair(a, b), now()))
-            await _edit(msg, f"💒 {core.m(a)} и {core.m(b)} теперь в браке! Совет да любовь!")
-    else:
-        await _edit(msg, f"💔 {core.m(b)} отказал(а) {core.m(a)}.")
-    await cq.answer()
-
-
 async def _edit(msg, text: str):
     try:
         await msg.edit_text(text)
     except Exception:
         pass
-
-
-@cmd("развод", "Развестись", "Браки", 0, ["развод", "развестись"])
-async def h_divorce(ctx: Ctx):
-    sp, _ = _spouse(ctx.core, ctx.chat_id, ctx.uid)
-    if not sp:
-        return await ctx.err("Вы не в браке.")
-    ctx.core.db.execute("DELETE FROM marriages WHERE chat_id=? AND a=? AND b=?", (ctx.chat_id, *_pair(ctx.uid, sp)))
-    await ctx.reply(f"💔 {ctx.core.m(ctx.uid)} и {ctx.core.m(sp)} больше не в браке.")
-
-
-@cmd("мой брак", "Мой брак", "Браки", 0, ["мой брак", "моя пара"])
-async def h_my_marriage(ctx: Ctx):
-    sp, at = _spouse(ctx.core, ctx.chat_id, ctx.uid)
-    if not sp:
-        return await ctx.reply("Вы не в браке. Предложить: !брак @ник")
-    days = max((now() - at) // 86400, 0)
-    await ctx.reply(f"💞 Ваш брак: {ctx.core.m(ctx.uid)} + {ctx.core.m(sp)}, уже {days} {plural(days, ('день', 'дня', 'дней'))}.")
-
-
-@cmd("браки", "Список браков чата", "Браки", 0, ["браки"])
-async def h_marriages(ctx: Ctx):
-    rows = ctx.core.db.query("SELECT a,b FROM marriages WHERE chat_id=? ORDER BY at LIMIT 30", (ctx.chat_id,))
-    if not rows:
-        return await ctx.reply("В чате пока нет браков.")
-    await ctx.reply("💒 <b>Браки чата</b>\n" + "\n".join(
-        f"{ctx.core.m(r['a'])} + {ctx.core.m(r['b'])}" for r in rows))
 
 
 # ============================================================ дуэли

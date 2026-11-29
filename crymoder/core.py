@@ -21,6 +21,7 @@ ANON_ADMIN_RANK = 2          # анонимный админ действует 
 TG_ADMIN_RANK = 2            # ранг, который получают Telegram-админы с правом блокировки участников
 
 log = logging.getLogger("crymoder.core")
+LEFT_HOOKS: list = []          # функции (core, chat_id, user_id), вызываются при выходе участника
 
 # ключ: (тип, по умолчанию, описание)
 SETTINGS = {
@@ -58,6 +59,11 @@ SETTINGS = {
     "captcha": ("bool", 1, "Капча для новых участников"),
     "captcha_timeout": ("int", 120, "Капча: время на прохождение, секунд"),
     "delete_service": ("bool", 0, "Удалять служебные сообщения о входе и выходе"),
+    # браки
+    "marriage_divorce_mode": ("choice:off,one,two", "off",
+                              "Браки: развод при выходе из чата (off — нет, one — вышел один, two — оба)"),
+    "marriage_kids_max": ("int", 6, "Браки: максимум детей в семье"),
+    "marriage_inline_notify": ("bool", 1, "Браки: уведомлять о нажатии кнопок в предложении"),
 }
 
 # включённость модулей (Развлечения, РП, Заметки…) — отдельная вкладка панели, не «Настройки чата»
@@ -65,7 +71,7 @@ for _m in modules.MODULES.values():
     SETTINGS[modules.setting_key(_m.code)] = ("bool", int(_m.default), f"Модуль «{_m.title}»")
 
 # допустимые границы числовых настроек: ключ -> (мин, макс)
-RANGES = {"warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600)}
+RANGES = {"marriage_kids_max": (1, 20), "warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600)}
 
 
 @dataclass
@@ -98,6 +104,7 @@ class Core:
         self._tg_counts: dict[int, int] = {}
         self._words: dict[int, list[str]] = {}
         self._gwords: list[str] | None = None
+        self._cd: dict[tuple, float] = {}          # кулдауны команд: (chat, code, кто) -> время запуска
 
     @property
     def owners(self) -> frozenset:
@@ -187,6 +194,11 @@ class Core:
 
     def mark_left(self, chat_id: int, uid: int) -> None:
         self.db.execute("UPDATE members SET left=1 WHERE chat_id=? AND user_id=?", (chat_id, uid))
+        for hook in LEFT_HOOKS:
+            try:
+                hook(self, chat_id, uid)
+            except Exception:
+                log.warning("left hook failed", exc_info=True)
 
     async def refresh_tg_count(self, chat_id: int) -> int | None:
         """Реальное число участников из Telegram (Bot API не отдаёт список, только количество)."""
@@ -452,13 +464,134 @@ class Core:
         self.audit(chat_id, by, "лдк", f"{uid}:{code}={allowed}", source)
         return OK("Личный доступ обновлён.")
 
+    # ---------- расширенные настройки команды (как «Редактирование команды» у Juniper) ----------
+    CMD_CFG_FIELDS = ("hidden", "delete_msg", "cooldown", "cd_scope", "max_rank",
+                      "allow_topics", "deny_topics", "deny_users")
+
+    def cmd_cfg(self, chat_id: int, code: str) -> dict:
+        r = self.db.one("SELECT * FROM cmd_cfg WHERE chat_id=? AND code=?", (chat_id, code))
+        base = {"hidden": 0, "delete_msg": 0, "cooldown": 0, "cd_scope": "user", "max_rank": 5,
+                "allow_topics": "", "deny_topics": "", "deny_users": ""}
+        if r:
+            base.update({k: r[k] for k in base})
+        return base
+
+    @staticmethod
+    def _ids(text) -> list[int]:
+        return [int(x) for x in str(text or "").replace(";", ",").replace(" ", ",").split(",") if x.strip().lstrip("-").isdigit()]
+
+    def set_cmd_cfg(self, chat_id: int, code: str, by: int, data: dict, source="chat") -> Result:
+        if code not in registry.COMMANDS:
+            return ERR("Неизвестная команда")
+        cur = self.cmd_cfg(chat_id, code)
+        new = dict(cur)
+        for k in self.CMD_CFG_FIELDS:
+            if k not in data:
+                continue
+            v = data[k]
+            if k in ("hidden", "delete_msg"):
+                new[k] = 1 if v in (True, 1, "1", "true", "on") else 0
+            elif k == "cooldown":
+                try:
+                    new[k] = max(0, min(int(v), 86400))
+                except (TypeError, ValueError):
+                    return ERR("Кулдаун — число секунд (0 — выключен)")
+            elif k == "cd_scope":
+                if v not in ("user", "chat"):
+                    return ERR("Область кулдауна: user (по участнику) или chat (на весь чат)")
+                new[k] = v
+            elif k == "max_rank":
+                try:
+                    new[k] = max(0, min(int(v), 5))
+                except (TypeError, ValueError):
+                    return ERR("Максимальный ранг — число 0–5")
+            else:
+                new[k] = ",".join(str(i) for i in self._ids(v))
+        if new == cur:
+            return OK("Без изменений.")
+        self.db.execute(
+            "INSERT INTO cmd_cfg(chat_id,code,hidden,delete_msg,cooldown,cd_scope,max_rank,allow_topics,deny_topics,"
+            "deny_users) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat_id,code) DO UPDATE SET hidden=excluded.hidden,"
+            " delete_msg=excluded.delete_msg, cooldown=excluded.cooldown, cd_scope=excluded.cd_scope,"
+            " max_rank=excluded.max_rank, allow_topics=excluded.allow_topics, deny_topics=excluded.deny_topics,"
+            " deny_users=excluded.deny_users",
+            (chat_id, code, new["hidden"], new["delete_msg"], new["cooldown"], new["cd_scope"], new["max_rank"],
+             new["allow_topics"], new["deny_topics"], new["deny_users"]))
+        self.audit(chat_id, by, "настройка команды", f"{code}: " + ", ".join(
+            f"{k}={new[k]}" for k in self.CMD_CFG_FIELDS if new[k] != cur[k]), source)
+        return OK(f"Настройки команды «{esc(registry.COMMANDS[code].title)}» сохранены.")
+
+    def reset_cmd_cfg(self, chat_id: int, code: str, by: int, source="chat") -> Result:
+        self.db.execute("DELETE FROM cmd_cfg WHERE chat_id=? AND code=?", (chat_id, code))
+        self.audit(chat_id, by, "настройка команды", f"{code}: сброс", source)
+        return OK("Настройки команды сброшены.")
+
+    def cmd_gate(self, chat_id: int, uid: int, code: str, thread_id=None, rank: int = 0):
+        """None — команду можно выполнять; иначе строка с отказом ('' — отказать молча)."""
+        cfg = self.cmd_cfg(chat_id, code)
+        if uid in self._ids(cfg["deny_users"]):
+            return ""
+        if rank > cfg["max_rank"]:
+            return ""
+        tid = int(thread_id or 0)
+        allow, deny = self._ids(cfg["allow_topics"]), self._ids(cfg["deny_topics"])
+        if allow and tid not in allow:
+            return ""
+        if tid in deny:
+            return ""
+        cd = cfg["cooldown"]
+        if cd and rank < 5:
+            key = (chat_id, code, uid if cfg["cd_scope"] == "user" else 0)
+            t = time.monotonic()
+            left = cd - (t - self._cd.get(key, -1e9))
+            if left > 0:
+                return f"⏳ Команда будет доступна через {int(left) + 1} с."
+            self._cd[key] = t
+        return None
+
     # ---------- проверки для наказаний ----------
     def _check(self, chat_id, by, target) -> Result | None:
+        """Можно ли наказывать цель. Ранг 5 (создатель чата / администратор сервера) наказывает кого угодно,
+        включая админов Telegram и других рангов 5, кроме себя, бота, владельца чата и админов сервера."""
         if target == self.me_id:
             return ERR("Бота наказывать нельзя.")
-        if by and self.rank_of(chat_id, by) <= self.rank_of(chat_id, target):
+        if not by:
+            return None
+        br, tr = self.rank_of(chat_id, by), self.rank_of(chat_id, target)
+        if br >= 5 and target != by:
+            if target in self.super_admins and by not in self.super_admins:
+                return ERR("Администратора сервера бота наказать нельзя.")
+            creator = self.creator_of(chat_id)
+            if creator and target == creator and by != creator and by not in self.super_admins:
+                return ERR("Владельца чата наказать нельзя.")
+            return None
+        if br <= tr:
             return ERR("Недостаточно прав: ранг цели не ниже вашего.")
         return None
+
+    async def _tg_punish(self, chat_id, target, op):
+        """Выполняет наказание в Telegram. Если Telegram отказал из-за того, что цель — админ,
+        бот снимает с неё права админа и повторяет попытку (работает, если права выдавал сам бот)."""
+        ok, err = await self._tg(op())
+        if ok:
+            return True, ""
+        low = err.lower()
+        if "owner" in low or "creator" in low:
+            return False, "Telegram не позволяет наказать владельца чата."
+        if not any(k in low for k in ("administrator", "admin", "not enough rights", "can't remove",
+                                      "cant remove", "user_admin_invalid", "rights")):
+            return False, err
+        off = {k: False for k in (
+            "is_anonymous", "can_manage_chat", "can_delete_messages", "can_manage_video_chats",
+            "can_restrict_members", "can_promote_members", "can_change_info", "can_invite_users",
+            "can_post_messages", "can_edit_messages", "can_pin_messages", "can_manage_topics")}
+        dok, derr = await self._tg(self.bot.promote_chat_member(chat_id, target, **off))
+        if not dok:
+            return False, ("этот админ назначен не ботом, поэтому Telegram не даёт его снять. "
+                           "Разжалуйте его вручную (Управление чатом → Администраторы) и повторите. "
+                           f"Ответ Telegram: {derr}")
+        ok, err = await self._tg(op())
+        return ok, err
 
     def _tag(self, chat_id, by) -> str:
         return f" <code>[{by}]</code>" if by and self.get(chat_id, "mod_tags") else ""
@@ -544,8 +677,8 @@ class Core:
             "can_send_messages", "can_send_audios", "can_send_documents", "can_send_photos", "can_send_videos",
             "can_send_video_notes", "can_send_voice_notes", "can_send_polls", "can_send_other_messages",
             "can_add_web_page_previews")})
-        ok, err = await self._tg(self.bot.restrict_chat_member(chat_id, target, permissions=perms,
-                                                               until_date=until or None))
+        ok, err = await self._tg_punish(chat_id, target, lambda: self.bot.restrict_chat_member(
+            chat_id, target, permissions=perms, until_date=until or None))
         if not ok:
             return ERR(f"Telegram отказал: {esc(err)}")
         self.db.execute("INSERT INTO mutes(chat_id,user_id,by_id,reason,until,created_at) VALUES(?,?,?,?,?,?)"
@@ -577,9 +710,12 @@ class Core:
         if secs is None:
             secs = self.get(chat_id, "ban_default_secs") or FOREVER
         until = 0 if secs == FOREVER else now() + max(secs, 60)
-        ok, err = await self._tg(self.bot.ban_chat_member(chat_id, target, until_date=until or None))
+        ok, err = await self._tg_punish(chat_id, target, lambda: self.bot.ban_chat_member(
+            chat_id, target, until_date=until or None))
         if not ok:
             return ERR(f"Telegram отказал: {esc(err)}")
+        if self.rank_of(chat_id, target) and target not in self.super_admins:
+            self._put_rank(chat_id, target, 0, by)       # забаненный теряет ранг модератора
         self.db.execute("INSERT INTO bans(chat_id,user_id,by_id,reason,until,created_at) VALUES(?,?,?,?,?,?)"
                         " ON CONFLICT(chat_id,user_id) DO UPDATE SET by_id=excluded.by_id,reason=excluded.reason,"
                         " until=excluded.until, created_at=excluded.created_at",
@@ -608,7 +744,7 @@ class Core:
             bad = self._check(chat_id, by, target)
             if bad:
                 return bad
-        ok, err = await self._tg(self.bot.ban_chat_member(chat_id, target))
+        ok, err = await self._tg_punish(chat_id, target, lambda: self.bot.ban_chat_member(chat_id, target))
         if not ok:
             return ERR(f"Telegram отказал: {esc(err)}")
         await self._tg(self.bot.unban_chat_member(chat_id, target, only_if_banned=True))
@@ -1062,3 +1198,7 @@ class Core:
         self.db.execute("DELETE FROM web_sessions WHERE expires_at<?", (t,))
         self.db.execute("DELETE FROM leaves WHERE at<?", (t - 7 * 86400,))
         self.db.execute("UPDATE votes SET closed=1 WHERE closed=0 AND created_at<?", (t - 86400,))
+        for r in self.db.query("SELECT chat_id,a,b FROM marriages WHERE divorced_at>0 AND divorced_at<?",
+                               (t - 3 * 86400,)):                  # 3 дня на восстановление брака
+            self.db.execute("DELETE FROM family_kids WHERE chat_id=? AND a=? AND b=?", (r["chat_id"], r["a"], r["b"]))
+            self.db.execute("DELETE FROM marriages WHERE chat_id=? AND a=? AND b=?", (r["chat_id"], r["a"], r["b"]))

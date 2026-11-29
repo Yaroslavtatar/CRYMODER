@@ -309,6 +309,44 @@ def create_app(core: Core) -> FastAPI:
         r = core.set_access(chat_id, code, rank, uid, "web")
         return {"ok": r.ok, "text": _plain(r.text)}
 
+    @app.get("/api/chats/{chat_id}/cmdcfg")
+    async def get_cmdcfg(chat_id: int, code: str, uid: int = Depends(current_user)):
+        """Расширенные настройки команды (как «Редактирование команды» у Juniper)."""
+        require_chat(chat_id, uid)
+        c = registry.COMMANDS.get(code)
+        if not c:
+            raise HTTPException(400, "Неизвестная команда")
+        return {"code": c.code, "title": c.title, "phrases": list(c.phrases), "default": c.default_rank,
+                "rank": core.required_rank(chat_id, c.code), **core.cmd_cfg(chat_id, c.code)}
+
+    @app.post("/api/chats/{chat_id}/cmdcfg")
+    async def post_cmdcfg(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        require_access(chat_id, uid, "дк")
+        code = str(body.get("code", ""))
+        if code not in registry.COMMANDS:
+            raise HTTPException(400, "Неизвестная команда")
+        if "rank" in body:
+            try:
+                rank = int(body["rank"])
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Ранг — число 0–6")
+            if code in ("дк", "доступ команд") and rank >= DISABLED:
+                raise HTTPException(400, "Команды управления доступом отключить нельзя")
+            r = core.set_access(chat_id, code, rank, uid, "web")
+            if not r.ok:
+                return {"ok": False, "text": _plain(r.text)}
+        r = core.set_cmd_cfg(chat_id, code, uid, body, "web")
+        return {"ok": r.ok, "text": _plain(r.text)}
+
+    @app.post("/api/chats/{chat_id}/cmdcfg/reset")
+    async def reset_cmdcfg(chat_id: int, body: dict = Body(...), uid: int = Depends(current_user)):
+        require_access(chat_id, uid, "дк")
+        code = str(body.get("code", ""))
+        if code not in registry.COMMANDS:
+            raise HTTPException(400, "Неизвестная команда")
+        core.set_access(chat_id, code, registry.COMMANDS[code].default_rank, uid, "web")
+        return {"ok": True, "text": _plain(core.reset_cmd_cfg(chat_id, code, uid, "web").text)}
+
     @app.post("/api/chats/{chat_id}/access/reset")
     async def reset_access(chat_id: int, uid: int = Depends(current_user)):
         require_access(chat_id, uid, "сброс дк")

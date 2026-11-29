@@ -323,7 +323,7 @@ async def h_modules(ctx: Ctx):
             return await ctx.err("Нет такого модуля. Список: модули")
         rows = []
         for c in registry.COMMANDS.values():
-            if c.section == m.section and c.phrases:
+            if c.section == m.section and c.phrases and not core.cmd_cfg(ctx.chat_id, c.code)["hidden"]:
                 off = core.required_rank(ctx.chat_id, c.code) >= DISABLED
                 rows.append(f"{'❌' if off else '✅'} {esc(c.phrases[0])}")
         head = f"{'✅' if core.module_on(ctx.chat_id, m.code) else '❌'} <b>{esc(m.title)}</b> — {esc(m.desc)}"

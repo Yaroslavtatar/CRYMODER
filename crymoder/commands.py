@@ -1526,10 +1526,13 @@ HELP = (
     "<b>Репутация:</b> «+» или «-» в ответ на сообщение, рейтинг\n"
     "<b>Модули:</b> модули, +модуль {название}, -модуль {название} — каждый модуль можно выключить целиком, "
     "а отдельные команды — через «дк {команда} 6»\n"
+    "<b>Браки:</b> брак @ник, брак да/нет, мой брак (меню с кнопками), семья, брак название/описание, "
+    "ребёнок м|ж Имя, развод, браки, топ браков, +/-брак рейтинг, брак режим развода; "
+    "модераторам: поженить пару, развести пару, развести вышедших, сброс браков\n"
     "<b>Развлечения:</b> !кто {…}, !шанс, !инфа, !шар, !выбери а или б, !монетка, !когда, !оцени, !пара, !ролл, "
     "!кубик\n"
     "<b>РП:</b> обнять, поцеловать, ударить… (ответом или @ником), рп — список, +рп {команда} {шаблон} — своя\n"
-    "<b>Прочие модули:</b> заметки, закладки, !таймер 10m {текст}, !брак, развод, !дуэль, !репорт, "
+    "<b>Прочие модули:</b> заметки, закладки, !таймер 10m {текст}, !брак, !мой брак, !семья, !ребёнок, развод, !дуэль, !репорт, "
     "!розыгрыш, !наградить\n"
     "<b>Общая база слов:</b> включается в /settings; +глслово / -глслово — для администраторов сервера\n"
     "<b>Веб-панель:</b> «панель» — пришлю ссылку для входа.\n"
@@ -1544,7 +1547,7 @@ async def h_help(ctx: Ctx):
 
 # ============================================================ диспетчер
 
-from . import extra, fun  # noqa: E402,F401  (регистрируют команды модулей; после основных команд)
+from . import extra, fun, marriage  # noqa: E402,F401  (регистрируют команды модулей; после основных команд)
 
 registry.rebuild_index()
 
@@ -1593,6 +1596,9 @@ async def handle_message(core: Core, bot, msg) -> bool:
         amount = int(digits) if digits else (len(first) if first[0] in "+-" else 1)
         return await reputation(ctx, sign, amount, star)
 
+    if in_group and await marriage.pending_input(core, bot, msg):      # ответ на «введите название / имя»
+        return True
+
     prefixed, bang = False, 0
     mb = _BANG.match(first)
     if mb:
@@ -1626,6 +1632,12 @@ async def handle_message(core: Core, bot, msg) -> bool:
             if prefixed:
                 await ctx.reply("⛔ Недостаточно прав для этой команды.")
             return True
+        thread = getattr(msg, "message_thread_id", None) if getattr(msg, "is_topic_message", False) else 0
+        gate = core.cmd_gate(ctx.chat_id, ctx.uid, c.code, thread, ctx.rank)
+        if gate is not None:                # кулдаун, темы, исключённые участники (редактор команды)
+            if gate and prefixed:
+                await ctx.reply(gate)
+            return True
     elif msg.chat.type == "private":
         if not c.pm:
             if prefixed:
@@ -1638,6 +1650,8 @@ async def handle_message(core: Core, bot, msg) -> bool:
 
     try:
         await c.handler(ctx)
+        if in_group and core.cmd_cfg(ctx.chat_id, c.code)["delete_msg"]:
+            await core._tg(bot.delete_message(ctx.chat_id, msg.message_id))
     except Exception:
         log.exception("command %s failed", c.code)
         try:
