@@ -353,6 +353,8 @@ class Core:
             return 5
         if uid == ANON_ADMIN_ID:
             return ANON_ADMIN_RANK
+        if uid in self.super_admins:   # администраторы сервера: полный доступ ко всем чатам
+            return 5
         return self.db.scalar("SELECT rank FROM ranks WHERE chat_id=? AND user_id=?", (chat_id, uid), 0)
 
     def _put_rank(self, chat_id, uid, new, by) -> int:
@@ -863,28 +865,70 @@ class Core:
                  "by": self.name(r["by_id"]) if r["by_id"] else "система", "action": r["action"],
                  "detail": r["detail"], "source": r["source"]} for r in rows]
 
-    def find_users(self, q: str, limit: int = 30) -> list[dict]:
-        q = q.strip().lower().lstrip("@")
-        if not q:
-            return []
-        like = f"%{q}%"
+    def find_users(self, q: str = "", limit: int = 30, offset: int = 0) -> dict:
+        """Поиск по общей базе всех чатов сервера.
+
+        Слова запроса ищутся независимо (И) по имени, фамилии, @нику и ID — поэтому «иван петров» находит
+        «Иван Петров». Пользователи без записи в users (известны только по участию в чатах, банам, варнам)
+        тоже находятся. Пустой запрос — весь список, свежие сверху.
+        """
+        tokens = [t for t in q.strip().lower().replace("@", " ").split() if t][:5]
+        base = ("SELECT user_id FROM users UNION SELECT user_id FROM members UNION SELECT user_id FROM bans"
+                " UNION SELECT user_id FROM warns UNION SELECT user_id FROM ranks")
+        frm = f"FROM ({base}) k LEFT JOIN users u ON u.user_id=k.user_id"
+        where, args = ["k.user_id>0"], []
+        for t in tokens:
+            like = f"%{t}%"
+            where.append("(LOWER(COALESCE(u.username,'')) LIKE ? OR LOWER(COALESCE(u.first_name,'')) LIKE ?"
+                         " OR LOWER(COALESCE(u.last_name,'')) LIKE ? OR CAST(k.user_id AS TEXT) LIKE ?)")
+            args += [like, like, like, like]
+        w = " AND ".join(where)
+        total = self.db.scalar(f"SELECT COUNT(*) {frm} WHERE {w}", args, 0)
         rows = self.db.query(
-            "SELECT user_id, username, first_name, last_name FROM users WHERE LOWER(COALESCE(username,'')) LIKE ?"
-            " OR LOWER(COALESCE(first_name,'')) LIKE ? OR LOWER(COALESCE(last_name,'')) LIKE ?"
-            " OR CAST(user_id AS TEXT) LIKE ? ORDER BY user_id LIMIT ?", (like, like, like, like, limit))
-        out = []
+            f"SELECT k.user_id, u.username, u.first_name, u.last_name, COALESCE(u.is_bot,0) AS is_bot,"
+            f" (SELECT MAX(last_seen) FROM members m WHERE m.user_id=k.user_id) AS last_seen"
+            f" {frm} WHERE {w} ORDER BY last_seen DESC, k.user_id LIMIT ? OFFSET ?",
+            args + [max(1, min(limit, 100)), max(offset, 0)])
+        t_now = now()
+        items = []
         for r in rows:
             uid = r["user_id"]
-            out.append({
+            items.append({
                 "user_id": uid, "name": full_name(r["first_name"], r["last_name"], r["username"], uid),
-                "username": r["username"],
+                "username": r["username"], "is_bot": bool(r["is_bot"]), "last_seen": r["last_seen"],
                 "chats": self.db.scalar("SELECT COUNT(*) FROM members WHERE user_id=? AND left=0", (uid,), 0),
                 "bans": self.db.scalar("SELECT COUNT(*) FROM bans WHERE user_id=?", (uid,), 0),
                 "warns": self.db.scalar("SELECT COUNT(*) FROM warns WHERE user_id=? AND (expires_at=0 OR expires_at>?)",
-                                        (uid, now()), 0),
+                                        (uid, t_now), 0),
                 "admin": uid in self.super_admins,
             })
-        return out
+        return {"total": total, "items": items}
+
+    def admin_feed(self, chat_id: int = 0, limit: int = 100) -> list[dict]:
+        """Единая лента событий всех чатов (или одного): действия модерации, сообщения (кто/где/когда),
+        выходы участников. Текст сообщений бот не хранит — только метаданные."""
+        limit = max(1, min(limit, 300))
+        cw, ca = ("WHERE chat_id=?", (chat_id,)) if chat_id else ("", ())
+        ev: list[dict] = []
+        for r in self.db.query(f"SELECT chat_id, by_id, action, detail, source, at FROM audit {cw}"
+                               " ORDER BY id DESC LIMIT ?", ca + (limit,)):
+            ev.append({"at": r["at"], "chat_id": r["chat_id"], "kind": "mod",
+                       "user": self.name(r["by_id"]) if r["by_id"] else "система",
+                       "text": f"{r['action']}: {r['detail'] or ''}".strip(": ")})
+        for r in self.db.query(f"SELECT chat_id, user_id, message_id, ts FROM msgs {cw} ORDER BY ts DESC LIMIT ?",
+                               ca + (limit,)):
+            ev.append({"at": r["ts"], "chat_id": r["chat_id"], "kind": "msg", "user": self.name(r["user_id"]),
+                       "user_id": r["user_id"], "text": f"сообщение #{r['message_id']}"})
+        for r in self.db.query(f"SELECT chat_id, user_id, at FROM leaves {cw} ORDER BY at DESC LIMIT ?",
+                               ca + (limit,)):
+            ev.append({"at": r["at"], "chat_id": r["chat_id"], "kind": "leave", "user": self.name(r["user_id"]),
+                       "user_id": r["user_id"], "text": "вышел(а) из чата"})
+        ev.sort(key=lambda e: e["at"] or 0, reverse=True)
+        ev = ev[:limit]
+        titles = {r["chat_id"]: r["title"] for r in self.db.query("SELECT chat_id, title FROM chats")}
+        for e in ev:
+            e["chat"] = titles.get(e["chat_id"]) or (str(e["chat_id"]) if e["chat_id"] else "сервер")
+        return ev
 
     def add_panel_admin(self, uid: int, by: int) -> Result:
         if uid <= 0:

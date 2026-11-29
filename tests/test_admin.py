@@ -82,8 +82,8 @@ def test_overview_chats_and_audit(tmp_path):
     assert {c["title"] for c in chats} == {"Первый", "Второй"}
     assert owner.get("/api/admin/chats?q=перв").json()[0]["title"] == "Первый"
     assert any(r["action"] == "ранг" for r in owner.get("/api/admin/audit").json())
-    assert owner.get("/api/admin/users?q=u4").json()[0]["user_id"] == USER
-    assert owner.get("/api/admin/users?q=").json() == []
+    assert owner.get("/api/admin/users?q=u4").json()["items"][0]["user_id"] == USER
+    assert owner.get("/api/admin/users?q=").json()["total"] == 2   # пустой запрос — вся база
 
 
 def test_panel_admins_management(tmp_path):
@@ -145,3 +145,35 @@ def test_csrf_and_unauthenticated(tmp_path):
     assert anon.get("/api/admin/overview").status_code == 401
     owner = login(core, OWNER)
     assert owner.post("/api/admin/broadcast", content="text=1", headers={"content-type": "text/plain"}).status_code == 415
+
+
+def test_user_search_full_base(tmp_path):
+    core, _ = make(tmp_path)
+    owner = login(core, OWNER)
+    core.db.execute("UPDATE users SET first_name='Иван', last_name='Петров', username='ivanp' WHERE user_id=?", (USER,))
+    core.db.execute("INSERT INTO members(chat_id,user_id,first_seen,last_seen,msg_count,joined_at) VALUES(-1002,777,1,1,1,1)")
+    found = lambda q: [u["user_id"] for u in owner.get("/api/admin/users", params={"q": q}).json()["items"]]
+    assert found("иван петров") == [USER]          # несколько слов
+    assert found("@IVANP") == [USER]               # ник с @ и в другом регистре
+    assert found("ИВАН") == [USER]                 # кириллица
+    assert found("777") == [777]                   # участник без записи в users
+    assert found("несуществует") == []
+    assert owner.get("/api/admin/users?q=&page=5").json()["items"] == []
+    assert len(owner.get(f"/api/admin/users/{USER}/chats").json()) == 2
+
+
+def test_admin_full_access_and_feed(tmp_path):
+    core, _ = make(tmp_path)
+    core.db.execute("UPDATE chats SET active=0 WHERE chat_id=-1002")
+    owner = login(core, OWNER)
+    assert core.rank_of(-1001, OWNER) == 5 and core.rank_of(-1001, USER) == 0
+    assert owner.get("/api/chats/-1002/overview").status_code == 200       # скрытый чат тоже доступен
+    r = owner.post("/api/chats/-1001/action", json={"action": "warn", "user_id": USER, "reason": "тест"}).json()
+    assert r["ok"], r                                                      # действия админа сервера проходят
+    core.db.execute("INSERT INTO msgs(chat_id,message_id,user_id,ts) VALUES(-1001,10,?,100)", (USER,))
+    feed = owner.get("/api/admin/feed").json()
+    assert {"mod", "msg"} <= {e["kind"] for e in feed}
+    assert all(e["chat_id"] == -1001 for e in owner.get("/api/admin/feed?chat_id=-1001").json())
+    mod = login(core, MOD)
+    assert mod.get("/api/admin/feed").status_code == 403
+    assert mod.get("/api/chats/-1002/overview").status_code == 404

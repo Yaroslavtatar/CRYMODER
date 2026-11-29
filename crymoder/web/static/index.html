@@ -303,7 +303,7 @@ const NAV=[["Сервер",[["overview","Обзор","home"],["members","Уча�
  ["Модерация",[["punish","Наказания","ban"],["staff","Модераторы","shield"],["clean","Чистка","broom"],["audit","Журнал","list"]]],
  ["Настройки",[["settings","Настройки чата","cog"],["modules","Модули","puzzle"],["access","Доступ команд","key"]]]];
 const TITLES={overview:["Обзор","Состояние чата за последние дни"],members:["Участники","Все, кого бот видит в чате"],punish:["Наказания","Баны, муты и предупреждения"],staff:["Модераторы","Кто и с каким рангом управляет чатом"],clean:["Чистка","Исключение неактивных и подозрительных участников"],audit:["Журнал","Последние действия в этом чате"],settings:["Настройки чата","Автомодерация, капча, предупреждения и тексты"],modules:["Модули","Включение модулей и отдельных команд, свои РП-команды"],access:["Доступ команд","Минимальный ранг для каждой команды"],admin:["Админка сервера","Все чаты этого экземпляра бота"]};
-const ADMIN_TABS=[["ov","Сервер"],["chats","Все чаты"],["users","Пользователи"],["admins","Администраторы"],["words","Общая база слов"],["log","Общий журнал"],["bc","Рассылка"]];
+const ADMIN_TABS=[["ov","Сервер"],["chats","Все чаты"],["users","Пользователи"],["feed","Лента чатов"],["admins","Администраторы"],["words","Общая база слов"],["log","Общий журнал"],["bc","Рассылка"]];
 
 async function boot(){
   try{S.me=await api("/me");if(!S.chat&&S.me.chats.length)S.chat=S.me.chats[0].chat_id}catch(e){S.me=null}
@@ -507,7 +507,7 @@ async audit(v){
 async admin(v){
   S.sub=S.sub||"ov";
   v.innerHTML=`<div class="row">${ADMIN_TABS.map(t=>`<button data-s="${t[0]}" class="fchip ${S.sub===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><div id="sub"></div>`;
-  v.querySelectorAll("button[data-s]").forEach(b=>b.onclick=()=>{S.sub=b.dataset.s;S.aq="";show()});
+  v.querySelectorAll("button[data-s]").forEach(b=>b.onclick=()=>{S.sub=b.dataset.s;S.aq="";S.apage=0;S.afeed=0;show()});
   const sv=$("#sub");
   try{await ADMIN[S.sub](sv)}catch(e){if(e.message!=="auth")sv.innerHTML=`<div class="card empty">${esc(e.message)}</div>`}
 }};
@@ -534,15 +534,31 @@ async chats(v){
   v.querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>run(`/admin/chats/${b.dataset.r}/restore`,{}));
 },
 async users(v){
-  const d=S.aq?await api(`/admin/users?q=${encodeURIComponent(S.aq)}`):[];
+  const pg=S.apage||0;
+  const r=await api(`/admin/users?q=${encodeURIComponent(S.aq||"")}&page=${pg}`),d=r.items;
   const owner=S.me.is_owner;
-  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Имя, @ник или ID" value="${esc(S.aq||"")}" class="grow"><button id="go" class="pri">Найти</button></div>
-  <div class="card tablewrap"><table><thead><tr><th>Пользователь</th><th>Чатов</th><th>Банов</th><th>Варнов</th><th></th></tr></thead><tbody>
-  ${d.map(u=>`<tr><td>${personCell({name:u.name,username:u.username,user_id:u.user_id})}${u.admin?` <span class="chip ok">админ</span>`:""}</td><td>${u.chats}</td><td>${u.bans}</td><td>${u.warns}</td>
-  <td style="white-space:nowrap;text-align:right">${owner&&!u.admin?`<button class="dng" data-b="${u.user_id}" data-n="${esc(u.name)}">Бан везде</button> <button data-u="${u.user_id}">Разбан везде</button>`:""}</td></tr>`).join("")||`<tr><td colspan=5 class="empty">${S.aq?"Никого не найдено":"Введите имя, @ник или ID"}</td></tr>`}</tbody></table></div>`;
-  const go=()=>{S.aq=$("#aq").value;show()};$("#go").onclick=go;$("#aq").onkeydown=e=>e.key==="Enter"&&go();
+  v.innerHTML=`<div class="row"><input id="aq" type="text" placeholder="Имя, @ник или ID (пусто — вся база)" value="${esc(S.aq||"")}" class="grow"><button id="go" class="pri">Найти</button><span class="mute">Найдено: ${r.total}</span></div>
+  <div class="card tablewrap"><table><thead><tr><th>Пользователь</th><th>Чатов</th><th>Банов</th><th>Варнов</th><th>Был(а)</th><th></th></tr></thead><tbody>
+  ${d.map(u=>`<tr><td>${personCell({name:u.name,username:u.username,user_id:u.user_id,is_bot:u.is_bot})}${u.admin?` <span class="chip ok">админ</span>`:""}</td><td>${u.chats}</td><td>${u.bans}</td><td>${u.warns}</td><td>${fmt(u.last_seen)}</td>
+  <td style="white-space:nowrap;text-align:right"><button data-c="${u.user_id}">Чаты</button> ${owner&&!u.admin?`<button class="dng" data-b="${u.user_id}" data-n="${esc(u.name)}">Бан везде</button> <button data-u="${u.user_id}">Разбан везде</button>`:""}</td></tr>`).join("")||`<tr><td colspan=6 class="empty">Никого не найдено</td></tr>`}</tbody></table></div>
+  <div class="row"><button id="pp" ${pg?"":"disabled"}>← Назад</button><span class="mute">стр. ${pg+1}</span><button id="pn" ${(pg+1)*30<r.total?"":"disabled"}>Дальше →</button></div><div id="uchats"></div>`;
+  const go=()=>{S.aq=$("#aq").value;S.apage=0;show()};$("#go").onclick=go;$("#aq").onkeydown=e=>e.key==="Enter"&&go();
+  $("#pp").onclick=()=>{S.apage=pg-1;show()};$("#pn").onclick=()=>{S.apage=pg+1;show()};
+  v.querySelectorAll("button[data-c]").forEach(b=>b.onclick=async()=>{
+    const c=await api(`/admin/users/${b.dataset.c}/chats`);
+    $("#uchats").innerHTML=`<div class="card tablewrap"><table><thead><tr><th>Чат</th><th>Сообщ.</th><th>Был(а)</th><th>Ранг</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td><b>${esc(x.title)}</b>${x.left?` <span class="chip warn">вышел</span>`:""}<br><span class="mute">${x.chat_id}</span></td><td>${x.msgs}</td><td>${fmt(x.last_seen)}</td><td>${x.rank}</td><td style="text-align:right"><button data-oc="${x.chat_id}">Открыть</button></td></tr>`).join("")||`<tr><td colspan=5 class="empty">В базе нет чатов</td></tr>`}</tbody></table></div>`;
+    $("#uchats").querySelectorAll("button[data-oc]").forEach(o=>o.onclick=()=>{S.chat=+o.dataset.oc;S.tab="overview";render()});
+  });
   v.querySelectorAll("button[data-b]").forEach(b=>b.onclick=async()=>{const r=await ask("Бан во всех чатах: "+b.dataset.n,[{name:"reason",label:"Причина",ph:"спам-рассылка"}],"Забанить везде");if(r)run("/admin/global_ban",{user_id:+b.dataset.b,ban:true,reason:r.reason},false)});
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>confirm("Разблокировать во всех чатах сервера?")&&run("/admin/global_ban",{user_id:+b.dataset.u,ban:false},false));
+},
+async feed(v){
+  const d=await api(`/admin/feed?chat_id=${S.afeed||0}&limit=150`);
+  const kind={mod:"модерация",msg:"сообщение",leave:"выход"};
+  v.innerHTML=`<div class="row"><input id="fc" type="text" placeholder="ID чата (пусто — все чаты)" value="${S.afeed||""}" class="grow"><button id="go" class="pri">Показать</button><button id="rf">Обновить</button><span class="mute">Текст сообщений не хранится — только кто, где и когда</span></div>
+  <div class="card tablewrap"><table><thead><tr><th>Время</th><th>Чат</th><th>Тип</th><th>Кто</th><th>Событие</th><th></th></tr></thead><tbody>${d.map(e=>`<tr><td>${fmt(e.at)}</td><td>${esc(e.chat)}</td><td><span class="chip">${kind[e.kind]||e.kind}</span></td><td>${esc(e.user)}</td><td>${esc(e.text)}</td><td style="text-align:right">${e.chat_id?`<button data-oc="${e.chat_id}">Открыть</button>`:""}</td></tr>`).join("")||`<tr><td colspan=6 class="empty">Событий пока нет</td></tr>`}</tbody></table></div>`;
+  const go=()=>{S.afeed=parseInt($("#fc").value)||0;show()};$("#go").onclick=go;$("#rf").onclick=go;$("#fc").onkeydown=e=>e.key==="Enter"&&go();
+  v.querySelectorAll("button[data-oc]").forEach(o=>o.onclick=()=>{S.chat=+o.dataset.oc;S.tab="overview";render()});
 },
 async words(v){
   const d=await api("/admin/words");

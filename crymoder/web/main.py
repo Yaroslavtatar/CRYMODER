@@ -59,7 +59,9 @@ def create_app(core: Core) -> FastAPI:
         return 5 if is_super(uid) else core.rank_of(chat_id, uid)
 
     def require_chat(chat_id: int, uid: int) -> None:
-        if not core.db.one("SELECT 1 FROM chats WHERE chat_id=? AND active=1", (chat_id,)):
+        # администратор сервера открывает любой чат из базы, в том числе скрытый (бот вышел)
+        if not core.db.one("SELECT 1 FROM chats WHERE chat_id=?" + ("" if is_super(uid) else " AND active=1"),
+                           (chat_id,)):
             raise HTTPException(404, "Чат не найден")
         if chat_rank(chat_id, uid) < 1:
             raise HTTPException(403, "Нет доступа к этому чату")
@@ -424,9 +426,26 @@ def create_app(core: Core) -> FastAPI:
         return {"ok": ok, "text": "Слово убрано" if ok else "Такого слова нет среди добавленных"}
 
     @app.get("/api/admin/users")
-    async def admin_users(q: str = "", uid: int = Depends(current_user)):
+    async def admin_users(q: str = "", page: int = 0, uid: int = Depends(current_user)):
         require_super(uid)
-        return core.find_users(q[:64])
+        return core.find_users(q[:64], 30, max(page, 0) * 30)
+
+    @app.get("/api/admin/feed")
+    async def admin_feed(chat_id: int = 0, limit: int = 100, uid: int = Depends(current_user)):
+        """Лента событий всех чатов сервера (или одного): модерация, сообщения, выходы."""
+        require_super(uid)
+        return core.admin_feed(chat_id, limit)
+
+    @app.get("/api/admin/users/{user_id}/chats")
+    async def admin_user_chats(user_id: int, uid: int = Depends(current_user)):
+        require_super(uid)
+        rows = core.db.query(
+            "SELECT c.chat_id, c.title, m.msg_count, m.last_seen, m.left, COALESCE(r.rank,0) AS rank"
+            " FROM members m JOIN chats c ON c.chat_id=m.chat_id"
+            " LEFT JOIN ranks r ON r.chat_id=m.chat_id AND r.user_id=m.user_id"
+            " WHERE m.user_id=? ORDER BY m.last_seen DESC", (user_id,))
+        return [{"chat_id": r["chat_id"], "title": r["title"] or str(r["chat_id"]), "msgs": r["msg_count"],
+                 "last_seen": r["last_seen"], "left": bool(r["left"]), "rank": r["rank"]} for r in rows]
 
     @app.post("/api/admin/global_ban")
     async def admin_global_ban(body: dict = Body(...), uid: int = Depends(current_user)):
