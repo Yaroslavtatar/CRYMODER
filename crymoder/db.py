@@ -84,6 +84,37 @@ CREATE TABLE IF NOT EXISTS captcha(
   PRIMARY KEY(chat_id, user_id));
 CREATE TABLE IF NOT EXISTS panel_admins(
   user_id INTEGER PRIMARY KEY, added_by INTEGER, at INTEGER);
+CREATE TABLE IF NOT EXISTS global_words(
+  word TEXT PRIMARY KEY, added_by INTEGER, at INTEGER);
+CREATE TABLE IF NOT EXISTS rp_cmds(
+  chat_id INTEGER, trigger TEXT, template TEXT, by_id INTEGER, at INTEGER, PRIMARY KEY(chat_id, trigger));
+CREATE TABLE IF NOT EXISTS notes(
+  chat_id INTEGER, name TEXT, text TEXT, by_id INTEGER, at INTEGER, PRIMARY KEY(chat_id, name));
+CREATE TABLE IF NOT EXISTS bookmarks(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, user_id INTEGER, message_id INTEGER,
+  title TEXT, at INTEGER);
+CREATE INDEX IF NOT EXISTS ix_bookmarks ON bookmarks(chat_id, user_id);
+CREATE TABLE IF NOT EXISTS timers(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, user_id INTEGER, message_id INTEGER,
+  fire_at INTEGER, text TEXT);
+CREATE INDEX IF NOT EXISTS ix_timers ON timers(fire_at);
+CREATE TABLE IF NOT EXISTS marriages(
+  chat_id INTEGER, a INTEGER, b INTEGER, at INTEGER, PRIMARY KEY(chat_id, a, b));
+CREATE TABLE IF NOT EXISTS duels(
+  chat_id INTEGER, user_id INTEGER, wins INTEGER DEFAULT 0, losses INTEGER DEFAULT 0,
+  PRIMARY KEY(chat_id, user_id));
+CREATE TABLE IF NOT EXISTS giveaways(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, message_id INTEGER, prize TEXT, by_id INTEGER,
+  winners INTEGER DEFAULT 1, created_at INTEGER, closed INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS giveaway_users(
+  gid INTEGER, user_id INTEGER, PRIMARY KEY(gid, user_id));
+CREATE TABLE IF NOT EXISTS reports(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, by_id INTEGER, target_id INTEGER, message_id INTEGER,
+  reason TEXT, at INTEGER, closed INTEGER DEFAULT 0, closed_by INTEGER);
+CREATE TABLE IF NOT EXISTS awards(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, user_id INTEGER, text TEXT, by_id INTEGER, at INTEGER);
+CREATE TABLE IF NOT EXISTS pair_day(
+  chat_id INTEGER, day TEXT, a INTEGER, b INTEGER, PRIMARY KEY(chat_id, day));
 """
 
 

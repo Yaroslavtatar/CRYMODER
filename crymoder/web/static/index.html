@@ -270,7 +270,7 @@ const ANIM=()=>document.body.dataset.anim!=="off"&&!matchMedia("(prefers-reduced
 applyPrefs();
 const fmt=t=>t?new Date(t*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 const until=t=>(!t||t<0)?"навсегда":"до "+fmt(t);
-const P={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",users:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",ban:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",broom:"M14 4l6 6-8 8-6-6zM4 20l4-4",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",cog:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z",key:"M15 7a4 4 0 1 1-3.9 5H4v3h3v-2h2v-1h2.1A4 4 0 0 1 15 7z",server:"M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",msg:"M4 5h16v11H9l-5 4z",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",warn:"M12 3l10 18H2zM12 10v5M12 18h.01",mute:"M11 5L6 9H3v6h3l5 4zM17 9l4 6M21 9l-4 6",menu:"M4 6h16M4 12h16M4 18h16",chev:"M7 10l5 5 5-5",plus:"M12 5v14M5 12h14",star:"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z",enter:"M15 3h4v18h-4M10 8l4 4-4 4M14 12H3",layout:"M4 5h16v14H4zM9 5v14"};
+const P={home:"M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",users:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",ban:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",broom:"M14 4l6 6-8 8-6-6zM4 20l4-4",list:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",cog:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z",key:"M15 7a4 4 0 1 1-3.9 5H4v3h3v-2h2v-1h2.1A4 4 0 0 1 15 7z",server:"M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",msg:"M4 5h16v11H9l-5 4z",out:"M9 4H5v16h4M16 8l4 4-4 4M20 12H9",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",warn:"M12 3l10 18H2zM12 10v5M12 18h.01",mute:"M11 5L6 9H3v6h3l5 4zM17 9l4 6M21 9l-4 6",menu:"M4 6h16M4 12h16M4 18h16",chev:"M7 10l5 5 5-5",plus:"M12 5v14M5 12h14",star:"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z",enter:"M15 3h4v18h-4M10 8l4 4-4 4M14 12H3",layout:"M4 5h16v14H4zM9 5v14",puzzle:"M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4h2a2 2 0 1 0 0-4H6V6h4z"};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24"><path d="${P[n]||""}"/></svg>`;
 const init=s=>esc(([...String(s||"?").replace(/^@/,"").trim()][0]||"?").toUpperCase());
 
@@ -301,9 +301,9 @@ function ask(title,fields,ok="Применить"){
 
 const NAV=[["Сервер",[["overview","Обзор","home"],["members","Участники","users"]]],
  ["Модерация",[["punish","Наказания","ban"],["staff","Модераторы","shield"],["clean","Чистка","broom"],["audit","Журнал","list"]]],
- ["Настройки",[["settings","Настройки чата","cog"],["access","Доступ команд","key"]]]];
-const TITLES={overview:["Обзор","Состояние чата за последние дни"],members:["Участники","Все, кого бот видит в чате"],punish:["Наказания","Баны, муты и предупреждения"],staff:["Модераторы","Кто и с каким рангом управляет чатом"],clean:["Чистка","Исключение неактивных и подозрительных участников"],audit:["Журнал","Последние действия в этом чате"],settings:["Настройки чата","Автомодерация, капча, предупреждения и тексты"],access:["Доступ команд","Минимальный ранг для каждой команды"],admin:["Админка сервера","Все чаты этого экземпляра бота"]};
-const ADMIN_TABS=[["ov","Сервер"],["chats","Все чаты"],["users","Пользователи"],["admins","Администраторы"],["log","Общий журнал"],["bc","Рассылка"]];
+ ["Настройки",[["settings","Настройки чата","cog"],["modules","Модули","puzzle"],["access","Доступ команд","key"]]]];
+const TITLES={overview:["Обзор","Состояние чата за последние дни"],members:["Участники","Все, кого бот видит в чате"],punish:["Наказания","Баны, муты и предупреждения"],staff:["Модераторы","Кто и с каким рангом управляет чатом"],clean:["Чистка","Исключение неактивных и подозрительных участников"],audit:["Журнал","Последние действия в этом чате"],settings:["Настройки чата","Автомодерация, капча, предупреждения и тексты"],modules:["Модули","Включение модулей и отдельных команд, свои РП-команды"],access:["Доступ команд","Минимальный ранг для каждой команды"],admin:["Админка сервера","Все чаты этого экземпляра бота"]};
+const ADMIN_TABS=[["ov","Сервер"],["chats","Все чаты"],["users","Пользователи"],["admins","Администраторы"],["words","Общая база слов"],["log","Общий журнал"],["bc","Рассылка"]];
 
 async function boot(){
   try{S.me=await api("/me");if(!S.chat&&S.me.chats.length)S.chat=S.me.chats[0].chat_id}catch(e){S.me=null}
@@ -466,7 +466,7 @@ async clean(v){
 },
 async settings(v){
   const d=await api(`/chats/${S.chat}/settings`),by={};d.forEach(s=>by[s.key]=s);
-  const G=[["Автомодерация",["antiflood","flood_limit","flood_window","antilink","antiinvite","badwords"]],["Капча",["captcha","captcha_timeout"]],
+  const G=[["Автомодерация",["antiflood","flood_limit","flood_window","antilink","antiinvite","badwords","global_badwords"]],["Капча",["captcha","captcha_timeout"]],
    ["Предупреждения и наказания",["warn_limit","warn_action","warn_mute_secs","warn_ban_secs","warn_ttl_secs","mute_default_secs","ban_default_secs"]],
    ["Защита чата",["allow_chats","allow_sites","allow_tags","allow_channels","allow_bots","invites_limit","auto_requests"]],
    ["Автокик",["autokick_n","autokick_window","autokick_action","autokick_silent_secs"]],
@@ -477,6 +477,20 @@ async settings(v){
     const k=el.dataset.k,t=el.dataset.t;
     el.onchange=()=>{let val=el.type==="checkbox"?el.checked:el.value;if(t==="secs")val=Math.round(parseFloat(val||0)*3600);run(`/chats/${S.chat}/settings`,{key:k,value:val},false)};
   });
+},
+async modules(v){
+  const d=await api(`/chats/${S.chat}/modules`);
+  S.open=S.open||{};
+  v.innerHTML=`<div class="row"><span class="mute grow">Переключатель модуля включает или выключает все его команды. Внутри можно отключить любую команду отдельно; ранг доступа — во вкладке «Доступ команд».</span></div>`+
+  d.modules.map(m=>`<div class="card sgroup"><div class="set" style="border:0"><div><b>${esc(m.title)}</b><small>${esc(m.desc)}</small></div><div class="c"><button data-o="${m.code}">${S.open[m.code]?"Свернуть":"Команды ("+m.commands.length+")"}</button> <input type="checkbox" class="sw" data-m="${m.code}" ${m.enabled?"checked":""} aria-label="${esc(m.title)}"></div></div>
+  ${S.open[m.code]?`<div class="tablewrap"><table><tbody>${m.commands.map(c=>`<tr><td>${esc(c.title)}<br><span class="mute">${esc(c.phrases.slice(0,4).join(", "))}</span></td><td style="width:70px;text-align:right"><input type="checkbox" class="sw" data-c="${esc(c.code)}" ${c.enabled?"checked":""} aria-label="${esc(c.title)}"></td></tr>`).join("")}</tbody></table></div>`:""}
+  ${m.code==="rp"&&S.open.rp?`<div class="sect">Свои РП-команды</div><div class="row"><button id="rpadd" class="pri">${ic("plus")}Добавить</button><span class="mute grow">{я} — автор, {ты} — цель, {обнял|обняла} — форма по полу автора</span></div>
+  <div class="tablewrap"><table><tbody>${d.rp_custom.map(r=>`<tr><td><b>${esc(r.trigger)}</b><br><span class="mute">${esc(r.template)}</span></td><td style="text-align:right"><button class="dng" data-x="${esc(r.trigger)}">Удалить</button></td></tr>`).join("")||`<tr><td class="empty">Своих команд пока нет</td></tr>`}</tbody></table></div>`:""}</div>`).join("");
+  v.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>{S.open[b.dataset.o]=!S.open[b.dataset.o];show()});
+  v.querySelectorAll("input[data-m]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/modules`,{code:el.dataset.m,enabled:el.checked},false));
+  v.querySelectorAll("input[data-c]").forEach(el=>el.onchange=()=>run(`/chats/${S.chat}/modules/command`,{code:el.dataset.c,enabled:el.checked},false));
+  if($("#rpadd"))$("#rpadd").onclick=async()=>{const r=await ask("Своя РП-команда",[{name:"t",label:"Команда (одно слово)",ph:"кусь"},{name:"x",label:"Текст",ph:"{я} {укусил|укусила} {ты}"}]);if(r)run(`/chats/${S.chat}/rp`,{trigger:r.t,template:r.x})};
+  v.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>confirm("Удалить РП-команду?")&&run(`/chats/${S.chat}/rp/remove`,{trigger:b.dataset.x}));
 },
 async access(v){
   const d=await api(`/chats/${S.chat}/access`);
@@ -529,6 +543,14 @@ async users(v){
   const go=()=>{S.aq=$("#aq").value;show()};$("#go").onclick=go;$("#aq").onkeydown=e=>e.key==="Enter"&&go();
   v.querySelectorAll("button[data-b]").forEach(b=>b.onclick=async()=>{const r=await ask("Бан во всех чатах: "+b.dataset.n,[{name:"reason",label:"Причина",ph:"спам-рассылка"}],"Забанить везде");if(r)run("/admin/global_ban",{user_id:+b.dataset.b,ban:true,reason:r.reason},false)});
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>confirm("Разблокировать во всех чатах сервера?")&&run("/admin/global_ban",{user_id:+b.dataset.u,ban:false},false));
+},
+async words(v){
+  const d=await api("/admin/words");
+  v.innerHTML=`<p class="mute" style="margin-top:0">Общая база действует во всех чатах сервера, где включён переключатель «Общая база слов» (/settings). Встроенных основ: <b>${d.builtin}</b> (не редактируются). Ниже — слова, добавленные вами; «*» на конце означает «любое слово, начинающееся с…».</p>
+  ${d.can_edit?`<div class="row"><button id="wadd" class="pri">${ic("plus")}Добавить слово</button></div>`:""}
+  <div class="card tablewrap"><table><tbody>${d.words.map(w=>`<tr><td><code>${esc(w)}</code></td><td style="text-align:right">${d.can_edit?`<button class="dng" data-w="${esc(w)}">Убрать</button>`:""}</td></tr>`).join("")||`<tr><td class="empty">Своих слов пока нет</td></tr>`}</tbody></table></div>`;
+  if($("#wadd"))$("#wadd").onclick=async()=>{const r=await ask("Слово в общую базу",[{name:"w",label:"Слово или основа со звёздочкой",ph:"казино*"}]);if(r)run("/admin/words",{word:r.w})};
+  v.querySelectorAll("button[data-w]").forEach(b=>b.onclick=()=>run("/admin/words/remove",{word:b.dataset.w}));
 },
 async admins(v){
   const d=await api("/admin/admins");

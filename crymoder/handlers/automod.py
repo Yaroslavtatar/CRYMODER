@@ -12,6 +12,8 @@ from aiogram.enums import MessageEntityType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
+from .. import badwords
+from ..badwords import find_bad_word  # noqa: F401  (используется в тестах и команде)
 from ..core import Core
 from ..utils import is_anonymous_admin, is_staff, notify
 
@@ -45,14 +47,6 @@ def has_invite(message: Message) -> bool:
         return True
     entities = (message.entities or []) + (message.caption_entities or [])
     return any(e.type == MessageEntityType.TEXT_LINK and e.url and INVITE_RE.search(e.url) for e in entities)
-
-
-def find_bad_word(text: str, words: list[str]) -> str | None:
-    norm = text.lower().replace("ё", "е")
-    for w in words:
-        if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", norm):
-            return w
-    return None
 
 
 async def check(core: Core, bot: Bot, message: Message) -> bool:
@@ -103,4 +97,6 @@ async def check(core: Core, bot: Bot, message: Message) -> bool:
         words = core.words(chat.id)
         if words and find_bad_word(text, words):
             return await punish_message("запрещённое слово")
+        if get(chat.id, "global_badwords") and badwords.find_global(text, core.global_words()):
+            return await punish_message("запрещённое слово (общая база)")
     return False
