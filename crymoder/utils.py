@@ -104,8 +104,11 @@ def mention(uid: int, name: str) -> str:
     return f'<a href="tg://user?id={uid}">{esc(name) or uid}</a>'
 
 
+_INVISIBLE = re.compile("[\u200b-\u200f\u2028-\u202f\u2060-\u206f\u2800\u3164\u115f\u1160\ufeff]")
+
+
 def full_name(first, last, username, uid) -> str:
-    n = " ".join(x for x in (first, last) if x).strip()
+    n = " ".join(_INVISIBLE.sub("", x) for x in (first, last) if x).strip()
     return n or (f"@{username}" if username else str(uid))
 
 

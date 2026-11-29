@@ -177,3 +177,18 @@ def test_admin_full_access_and_feed(tmp_path):
     mod = login(core, MOD)
     assert mod.get("/api/admin/feed").status_code == 403
     assert mod.get("/api/chats/-1002/overview").status_code == 404
+
+
+def test_feed_kind_and_privacy_info(tmp_path):
+    core, _ = make(tmp_path)
+    core.db.execute("INSERT INTO msgs(chat_id,message_id,user_id,ts,kind) VALUES(-1001,11,?,200,'фото')", (USER,))
+    owner = login(core, OWNER)
+    assert any(e["text"] == "сообщение #11 · фото" for e in owner.get("/api/admin/feed").json())
+    assert owner.get("/api/admin/feed_info").json() == {"privacy_mode": False}
+    core.privacy_mode = True
+    assert owner.get("/api/admin/feed_info").json()["privacy_mode"] is True
+
+
+def test_full_name_strips_invisible():
+    from crymoder.utils import full_name
+    assert full_name("ㅤ​клутой", "тимоха", None, 1) == "клутой тимоха"

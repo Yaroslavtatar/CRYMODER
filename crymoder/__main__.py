@@ -46,8 +46,13 @@ async def main() -> None:
     core = Core(db, bot, config)
     me = await bot.get_me()
     core.me_id, core.me_username = me.id, me.username or ""
+    core.privacy_mode = me.can_read_all_group_messages is False
     dp = build_dispatcher(core, config)
     log.info("CRYMODER %s запущен как @%s", __version__, me.username)
+    if core.privacy_mode:
+        log.warning("Включён Group Privacy: бот видит в группах только команды и ответы ему. Чтобы лента чатов, "
+                    "антифлуд и слова работали на ВСЕ сообщения — @BotFather → /setprivacy → Disable, "
+                    "затем удалите бота из групп и добавьте заново (или сделайте его админом).")
 
     await captcha.restore(bot, core)
     await bot.delete_webhook(drop_pending_updates=True)

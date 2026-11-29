@@ -436,6 +436,11 @@ def create_app(core: Core) -> FastAPI:
         require_super(uid)
         return core.admin_feed(chat_id, limit)
 
+    @app.get("/api/admin/feed_info")
+    async def admin_feed_info(uid: int = Depends(current_user)):
+        require_super(uid)
+        return {"privacy_mode": core.privacy_mode}
+
     @app.get("/api/admin/users/{user_id}/chats")
     async def admin_user_chats(user_id: int, uid: int = Depends(current_user)):
         require_super(uid)
