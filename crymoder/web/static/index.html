@@ -553,9 +553,9 @@ async users(v){
   v.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>confirm("Разблокировать во всех чатах сервера?")&&run("/admin/global_ban",{user_id:+b.dataset.u,ban:false},false));
 },
 async feed(v){
-  const d=await api(`/admin/feed?chat_id=${S.afeed||0}&limit=150`);
+  const [d,fi]=await Promise.all([api(`/admin/feed?chat_id=${S.afeed||0}&limit=150`),api("/admin/feed_info")]);
   const kind={mod:"модерация",msg:"сообщение",leave:"выход"};
-  v.innerHTML=`<div class="row"><input id="fc" type="text" placeholder="ID чата (пусто — все чаты)" value="${S.afeed||""}" class="grow"><button id="go" class="pri">Показать</button><button id="rf">Обновить</button><span class="mute">Текст сообщений не хранится — только кто, где и когда</span></div>
+  v.innerHTML=`${fi.privacy_mode?`<div class="card" style="border-color:#f59e0b;margin-bottom:12px"><b>Бот видит не все сообщения.</b> В @BotFather включён Group Privacy — Telegram отдаёт боту только команды и ответы ему. Выполните /setprivacy → Disable, затем удалите бота из чатов и добавьте заново.</div>`:""}<div class="row"><input id="fc" type="text" placeholder="ID чата (пусто — все чаты)" value="${S.afeed||""}" class="grow"><button id="go" class="pri">Показать</button><button id="rf">Обновить</button><span class="mute">Текст сообщений не хранится — только кто, где и когда</span></div>
   <div class="card tablewrap"><table><thead><tr><th>Время</th><th>Чат</th><th>Тип</th><th>Кто</th><th>Событие</th><th></th></tr></thead><tbody>${d.map(e=>`<tr><td>${fmt(e.at)}</td><td>${esc(e.chat)}</td><td><span class="chip">${kind[e.kind]||e.kind}</span></td><td>${esc(e.user)}</td><td>${esc(e.text)}</td><td style="text-align:right">${e.chat_id?`<button data-oc="${e.chat_id}">Открыть</button>`:""}</td></tr>`).join("")||`<tr><td colspan=6 class="empty">Событий пока нет</td></tr>`}</tbody></table></div>`;
   const go=()=>{S.afeed=parseInt($("#fc").value)||0;show()};$("#go").onclick=go;$("#rf").onclick=go;$("#fc").onkeydown=e=>e.key==="Enter"&&go();
   v.querySelectorAll("button[data-oc]").forEach(o=>o.onclick=()=>{S.chat=+o.dataset.oc;S.tab="overview";render()});

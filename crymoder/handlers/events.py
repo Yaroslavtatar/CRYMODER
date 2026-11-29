@@ -27,6 +27,11 @@ def make_bot(token: str) -> Bot:
 
 
 # ---------------------------------------------------------------- учёт активности
+KINDS = {"text": "текст", "photo": "фото", "video": "видео", "sticker": "стикер", "voice": "голосовое",
+         "video_note": "кружок", "audio": "аудио", "document": "файл", "animation": "гиф", "poll": "опрос",
+         "contact": "контакт", "location": "геопозиция", "dice": "кубик"}
+
+
 def track_message(core: Core, msg) -> None:
     chat_id, t = msg.chat.id, now()
     core.ensure_chat(chat_id, msg.chat.title or "")
@@ -41,8 +46,9 @@ def track_message(core: Core, msg) -> None:
     core.db.execute(
         "INSERT INTO msg_daily(chat_id,user_id,day,cnt) VALUES(?,?,?,1)"
         " ON CONFLICT(chat_id,user_id,day) DO UPDATE SET cnt=cnt+1", (chat_id, u.id, today_str(t)))
-    core.db.execute("INSERT OR REPLACE INTO msgs(chat_id,message_id,user_id,ts) VALUES(?,?,?,?)",
-                    (chat_id, msg.message_id, u.id, t))
+    kind = KINDS.get(str(getattr(msg, "content_type", "") or ""), "")
+    core.db.execute("INSERT OR REPLACE INTO msgs(chat_id,message_id,user_id,ts,kind) VALUES(?,?,?,?,?)",
+                    (chat_id, msg.message_id, u.id, t, kind))
     if msg.message_id % 50 == 0:
         core.db.execute("DELETE FROM msgs WHERE chat_id=? AND message_id<?", (chat_id, msg.message_id - 5000))
     # автор сообщения, на которое ответили, — тоже участник чата (так находятся «молчуны»)

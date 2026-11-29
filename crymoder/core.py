@@ -93,6 +93,7 @@ class Core:
         self.config = config
         self.me_id = 0
         self.me_username = ""
+        self.privacy_mode = False     # True — Telegram отдаёт боту в группах только команды и ответы
         self._admin_sync: dict[int, float] = {}
         self._tg_counts: dict[int, int] = {}
         self._words: dict[int, list[str]] = {}
@@ -915,10 +916,11 @@ class Core:
             ev.append({"at": r["at"], "chat_id": r["chat_id"], "kind": "mod",
                        "user": self.name(r["by_id"]) if r["by_id"] else "система",
                        "text": f"{r['action']}: {r['detail'] or ''}".strip(": ")})
-        for r in self.db.query(f"SELECT chat_id, user_id, message_id, ts FROM msgs {cw} ORDER BY ts DESC LIMIT ?",
+        for r in self.db.query(f"SELECT chat_id, user_id, message_id, ts, kind FROM msgs {cw} ORDER BY ts DESC LIMIT ?",
                                ca + (limit,)):
             ev.append({"at": r["ts"], "chat_id": r["chat_id"], "kind": "msg", "user": self.name(r["user_id"]),
-                       "user_id": r["user_id"], "text": f"сообщение #{r['message_id']}"})
+                       "user_id": r["user_id"],
+                       "text": f"сообщение #{r['message_id']}" + (f" · {r['kind']}" if r["kind"] else "")})
         for r in self.db.query(f"SELECT chat_id, user_id, at FROM leaves {cw} ORDER BY at DESC LIMIT ?",
                                ca + (limit,)):
             ev.append({"at": r["at"], "chat_id": r["chat_id"], "kind": "leave", "user": self.name(r["user_id"]),

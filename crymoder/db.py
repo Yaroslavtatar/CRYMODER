@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS msg_daily(
   chat_id INTEGER, user_id INTEGER, day TEXT, cnt INTEGER DEFAULT 0,
   PRIMARY KEY(chat_id, user_id, day));
 CREATE TABLE IF NOT EXISTS msgs(
-  chat_id INTEGER, message_id INTEGER, user_id INTEGER, ts INTEGER,
+  chat_id INTEGER, message_id INTEGER, user_id INTEGER, ts INTEGER, kind TEXT DEFAULT '',
   PRIMARY KEY(chat_id, message_id));
 CREATE TABLE IF NOT EXISTS ranks(
   chat_id INTEGER, user_id INTEGER, rank INTEGER, appointed_by INTEGER, at INTEGER,
@@ -129,6 +129,8 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE warns ADD COLUMN by_id INTEGER DEFAULT 0")
     if "expires_at" not in cols:
         conn.execute("ALTER TABLE warns ADD COLUMN expires_at INTEGER DEFAULT 0")
+    if "kind" not in _cols(conn, "msgs"):
+        conn.execute("ALTER TABLE msgs ADD COLUMN kind TEXT DEFAULT ''")
     if "checked_at" not in _cols(conn, "members"):
         conn.execute("ALTER TABLE members ADD COLUMN checked_at INTEGER DEFAULT 0")
     # раньше лимит предупреждений хранился как max_warns, теперь — warn_limit
