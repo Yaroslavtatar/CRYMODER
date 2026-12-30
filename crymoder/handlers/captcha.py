@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 import time
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import CallbackQuery, ChatPermissions, InlineKeyboardButton, InlineKeyboardMarkup
 
 from ..core import Core
@@ -61,22 +62,63 @@ def _schedule(bot: Bot, core: Core, chat_id: int, user_id: int, message_id: int,
     _tasks[key] = spawn(_expire(bot, core, chat_id, user_id, message_id, delay))
 
 
-async def start(core: Core, bot: Bot, chat_id: int, user) -> bool:
-    """Ограничивает новичка и просит нажать кнопку. False — капча не запущена."""
+MAX_TRIES = 2
+EMOJI = (("🍎", "яблоко"), ("🚗", "машину"), ("🐱", "кота"), ("⚽", "мяч"), ("🌙", "луну"), ("🔑", "ключ"),
+         ("🌵", "кактус"), ("🎸", "гитару"), ("🐟", "рыбу"), ("☂️", "зонт"))
+
+
+def _task(kind: str, user_id: int):
+    """(текст задания, клавиатура, правильный ответ)."""
+    def btn(text: str, value: str) -> InlineKeyboardButton:
+        return InlineKeyboardButton(text=text, callback_data=f"cap:{user_id}:{value}")
+
+    if kind == "math":
+        a, b = random.randint(2, 9), random.randint(2, 9)
+        options = random.sample([n for n in range(4, 19) if n != a + b], 5) + [a + b]
+        random.shuffle(options)
+        row = [btn(str(n), str(n)) for n in options]
+        return f"Решите пример: <b>{a} + {b} = ?</b>", [row[:3], row[3:]], str(a + b)
+    if kind == "emoji":
+        picked = random.sample(range(len(EMOJI)), 6)
+        right = random.choice(picked)
+        row = [btn(EMOJI[i][0], str(i)) for i in picked]
+        return f"Нажмите на <b>{EMOJI[right][1]}</b>", [row[:3], row[3:]], str(right)
+    return "Нажмите кнопку", [[btn("🤖 Я не бот", "ok")]], "ok"
+
+
+async def start(core: Core, bot: Bot, chat_id: int, user, kind: str | None = None, strict: bool = False) -> bool:
+    """Ограничивает новичка и даёт задание. False — капча не запущена."""
     timeout = core.get(chat_id, "captcha_timeout")
     try:
         await bot.restrict_chat_member(chat_id, user.id, permissions=MUTE_PERMS)
     except TelegramAPIError as exc:
         log.warning("Капча: нет прав ограничить %s в %s: %s", user.id, chat_id, exc)
         return False
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🤖 Я не бот", callback_data=f"cap:{user.id}")]])
-    msg = await bot.send_message(
-        chat_id,
-        f"👋 {user_mention(user)}, добро пожаловать!\n"
-        f"Нажмите кнопку в течение {timeout} с, иначе вы будете исключены.",
-        reply_markup=kb)
-    core.captcha_add(chat_id, user.id, msg.message_id, int(time.time()) + timeout)
+    text, rows, answer = _task(kind or core.get(chat_id, "captcha_type"), user.id)
+    async def send():
+        return await bot.send_message(
+            chat_id,
+            f"👋 {user_mention(user)}, добро пожаловать!\n"
+            f"{text}\nНа это есть {timeout} с, иначе вы будете исключены.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+    try:
+        try:
+            msg = await send()
+        except TelegramRetryAfter as exc:       # лимит отправки: ждём, человек всё это время ограничен
+            await asyncio.sleep(min(exc.retry_after, 60))
+            msg = await send()
+    except TelegramAPIError as exc:
+        log.warning("Капча: не удалось отправить задание в %s: %s", chat_id, exc)
+        if strict:                              # рейд: без проверки не впускаем
+            await core.kick(chat_id, user.id, 0, "не удалось выдать капчу во время рейда", "auto")
+            return False
+        try:
+            await _release(bot, chat_id, user.id)   # без задания человек остался бы в муте навсегда
+        except TelegramAPIError:
+            pass
+        return False
+    core.captcha_add(chat_id, user.id, msg.message_id, int(time.time()) + timeout, answer)
     _schedule(bot, core, chat_id, user.id, msg.message_id, timeout)
     return True
 
@@ -100,12 +142,24 @@ async def forget(core: Core, bot: Bot, chat_id: int, user_id: int) -> None:
 async def on_captcha_press(call: CallbackQuery, bot: Bot, core: Core) -> None:
     if not call.message:
         return await call.answer()
-    user_id = int(call.data.split(":")[1])
+    parts = call.data.split(":")
+    user_id = int(parts[1])
     if call.from_user.id != user_id:
         return await call.answer("Эта кнопка не для вас.", show_alert=True)
     chat_id = call.message.chat.id
-    if not core.captcha_get(chat_id, user_id):
+    row = core.captcha_get(chat_id, user_id)
+    if not row:
         return await call.answer()
+    # answer пуст у капч, выданных до обновления: им достаточно нажатия
+    if row["answer"] and (parts[2] if len(parts) > 2 else "") != row["answer"]:
+        if core.captcha_fail(chat_id, user_id) < MAX_TRIES:
+            return await call.answer("Неверно. Осталась одна попытка.", show_alert=True)
+        await call.answer("Неверно. Зайдите в чат ещё раз.", show_alert=True)
+        await forget(core, bot, chat_id, user_id)
+        r = await core.kick(chat_id, user_id, 0, "неверный ответ на капчу", "auto")
+        if not r.ok:
+            log.warning("Капча: не удалось кикнуть %s в %s: %s", user_id, chat_id, r.text)
+        return
     core.captcha_del(chat_id, user_id)
     task = _tasks.pop((chat_id, user_id), None)
     if task:

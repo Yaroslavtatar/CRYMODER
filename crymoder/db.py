@@ -81,7 +81,8 @@ CREATE TABLE IF NOT EXISTS badwords(
   chat_id INTEGER, word TEXT, PRIMARY KEY(chat_id, word));
 CREATE TABLE IF NOT EXISTS captcha(
   chat_id INTEGER, user_id INTEGER, message_id INTEGER, expires_at INTEGER,
-  PRIMARY KEY(chat_id, user_id));
+  answer TEXT DEFAULT '', tries INTEGER DEFAULT 0, PRIMARY KEY(chat_id, user_id));
+CREATE TABLE IF NOT EXISTS raids(chat_id INTEGER PRIMARY KEY, until INTEGER);
 CREATE TABLE IF NOT EXISTS panel_admins(
   user_id INTEGER PRIMARY KEY, added_by INTEGER, at INTEGER);
 CREATE TABLE IF NOT EXISTS global_words(
@@ -144,6 +145,10 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE msgs ADD COLUMN kind TEXT DEFAULT ''")
     if "checked_at" not in _cols(conn, "members"):
         conn.execute("ALTER TABLE members ADD COLUMN checked_at INTEGER DEFAULT 0")
+    cc = _cols(conn, "captcha")
+    for col, ddl in (("answer", "TEXT DEFAULT ''"), ("tries", "INTEGER DEFAULT 0")):
+        if col not in cc:
+            conn.execute(f"ALTER TABLE captcha ADD COLUMN {col} {ddl}")
     mc = _cols(conn, "marriages")
     for col, ddl in (("title", "TEXT DEFAULT ''"), ("about", "TEXT DEFAULT ''"), ("top_hidden", "INTEGER DEFAULT 0"),
                      ("divorced_at", "INTEGER DEFAULT 0"), ("divorced_by", "INTEGER DEFAULT 0"),

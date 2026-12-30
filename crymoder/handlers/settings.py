@@ -4,53 +4,72 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 
 from ..core import RANGES, Core
-from ..utils import fmt_duration
+from . import antiraid
 
 router = Router(name="settings")
 
-TITLE = "⚙️ <b>Настройки автомодерации</b>\nНажимайте кнопки, чтобы переключать."
+TITLE = "⚙️ <b>Настройки</b>\nВыберите раздел."
 
-TOGGLES = [
-    ("antiflood", "Антифлуд"),
-    ("antilink", "Запрет ссылок"),
-    ("antiinvite", "Запрет инвайт-ссылок"),
-    ("badwords", "Фильтр слов"),
-    ("global_badwords", "Общая база слов"),
-    ("captcha", "Капча новичкам"),
-    ("delete_service", "Удалять служебные сообщения"),
-]
-NUMBERS = [
-    ("warn_limit", "Варнов до наказания", 1),
-    ("flood_limit", "Флуд: сообщений", 1),
-    ("captcha_timeout", "Время на капчу, с", 30),
-]
-_ACTION_ORDER = ["mute", "ban", "kick"]
-_ACTION_NAMES = {"mute": "мут", "ban": "бан", "kick": "кик"}
-_KEYS = {k for k, _ in TOGGLES} | {k for k, _, _ in NUMBERS}
-
-
-def _action_label(core: Core, chat_id: int) -> str:
-    act = core.get(chat_id, "warn_action")
-    label = _ACTION_NAMES.get(act, act)
-    if act == "mute":
-        label += " " + fmt_duration(core.get(chat_id, "warn_mute_secs") or 86400)
-    return label
+# раздел: (заголовок, пояснение, элементы)
+PAGES = {
+    "mod": ("🧹 Автомодерация", "Что удалять автоматически.", [
+        ("t", "antiflood", "Антифлуд"), ("n", "flood_limit", "Сообщений", 1), ("n", "flood_window", "За секунд", 1),
+        ("t", "antilink", "Запрет ссылок"), ("t", "antiinvite", "Запрет инвайтов"),
+        ("t", "antiforward", "Запрет пересылок из каналов"), ("t", "badwords", "Фильтр слов"),
+        ("t", "global_badwords", "Общая база слов")]),
+    "cap": ("🤖 Капча", "Проверка новичков.", [
+        ("t", "captcha", "Капча новичкам"),
+        ("v", "captcha_type", {"button": "Кнопка", "math": "Пример", "emoji": "Эмодзи"}),
+        ("n", "captcha_timeout", "Время, с", 30)]),
+    "raid": ("🛑 Антирейд", "Массовый вход. Режим снимается после тишины.", [
+        ("t", "antiraid", "Антирейд"), ("n", "antiraid_joins", "Входов в минуту", 1),
+        ("n", "antiraid_calm", "Тишина, мин", 1),
+        ("v", "antiraid_action", {"captcha": "Сложная капча", "close": "Не пускать"})]),
+    "warn": ("⚠️ Предупреждения", "Что делать при лимите варнов.", [
+        ("n", "warn_limit", "Варнов до наказания", 1),
+        ("v", "warn_action", {"mute": "Мут", "ban": "Бан", "kick": "Кик"})]),
+    "misc": ("🔧 Прочее", "", [("t", "delete_service", "Удалять служебные сообщения")]),
+}
+_PAGE_OF = {item[1]: page for page, (_, _, items) in PAGES.items() for item in items}
+_KIND = {item[1]: item for _, _, items in PAGES.values() for item in items}
 
 
-def build_keyboard(core: Core, chat_id: int) -> InlineKeyboardMarkup:
+def _btn(text: str, data: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=data)
+
+
+def title(page: str) -> str:
+    if page not in PAGES:
+        return TITLE
+    name, hint, _ = PAGES[page]
+    text = f"<b>{name}</b>" + (f"\n{hint}" if hint else "")
+    if page == "warn":
+        text += "\nСрок мута или бана: «варны мут 1 день», «варны чс 3 дня»."
+    return text
+
+
+def build_keyboard(core: Core, chat_id: int, page: str = "") -> InlineKeyboardMarkup:
+    if page not in PAGES:
+        names = [_btn(name, f"set:p:{code}") for code, (name, _, _) in PAGES.items()]
+        rows = [names[i:i + 2] for i in range(0, len(names), 2)]
+        rows.append([_btn("✖️ Закрыть", "set:close")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
     rows = []
-    for key, title in TOGGLES:
-        mark = "✅" if core.get(chat_id, key) else "❌"
-        rows.append([InlineKeyboardButton(text=f"{mark} {title}", callback_data=f"set:t:{key}")])
-    for key, title, step in NUMBERS:
-        rows.append([
-            InlineKeyboardButton(text="➖", callback_data=f"set:n:{key}:-{step}"),
-            InlineKeyboardButton(text=f"{title}: {core.get(chat_id, key)}", callback_data="set:noop"),
-            InlineKeyboardButton(text="➕", callback_data=f"set:n:{key}:{step}"),
-        ])
-    rows.append([InlineKeyboardButton(text=f"При лимите варнов: {_action_label(core, chat_id)}",
-                                      callback_data="set:c:warn_action")])
-    rows.append([InlineKeyboardButton(text="Закрыть", callback_data="set:close")])
+    for item in PAGES[page][2]:
+        kind, key = item[0], item[1]
+        cur = core.get(chat_id, key)
+        if kind == "t":
+            rows.append([_btn(f"{'✅' if cur else '❌'} {item[2]}", f"set:t:{key}")])
+        elif kind == "n":
+            step = item[3]
+            rows.append([_btn("➖", f"set:n:{key}:-{step}"), _btn(f"{item[2]}: {cur}", "set:noop"),
+                         _btn("➕", f"set:n:{key}:{step}")])
+        else:
+            rows.append([_btn(("● " if cur == v else "○ ") + label, f"set:v:{key}:{v}")
+                         for v, label in item[2].items()])
+    if page == "raid" and antiraid.active(core, chat_id):
+        rows.append([_btn("🔓 Идёт рейд — снять режим", "set:raidoff")])
+    rows.append([_btn("‹ Назад", "set:p:main"), _btn("✖️ Закрыть", "set:close")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -59,13 +78,12 @@ async def on_setting(call: CallbackQuery, core: Core):
     msg = call.message
     if not msg:
         return await call.answer()
-    chat_id = msg.chat.id
-    if not core.has_access(chat_id, call.from_user.id, "настройки"):
+    chat_id, uid = msg.chat.id, call.from_user.id
+    if not core.has_access(chat_id, uid, "настройки"):
         return await call.answer("Недостаточно прав.", show_alert=True)
     parts = call.data.split(":")
     kind = parts[1]
-    if kind == "noop":
-        return await call.answer()
+    key = parts[2] if len(parts) > 2 else ""
     if kind == "close":
         await call.answer()
         try:
@@ -73,21 +91,28 @@ async def on_setting(call: CallbackQuery, core: Core):
         except Exception:
             pass
         return
-    key = parts[2] if len(parts) > 2 else ""
-    if kind == "t" and key in _KEYS:
-        core.set_setting(chat_id, key, 0 if core.get(chat_id, key) else 1, call.from_user.id, "chat")
-    elif kind == "n" and key in _KEYS:
-        lo, hi = RANGES.get(key, (0, 10**6))
-        new = min(max(core.get(chat_id, key) + int(parts[3]), lo), hi)
-        core.set_setting(chat_id, key, new, call.from_user.id, "chat")
-    elif kind == "c" and key == "warn_action":
-        cur = core.get(chat_id, "warn_action")
-        nxt = _ACTION_ORDER[(_ACTION_ORDER.index(cur) + 1) % len(_ACTION_ORDER)] if cur in _ACTION_ORDER else "mute"
-        core.set_setting(chat_id, "warn_action", nxt, call.from_user.id, "chat")
+    if kind == "p":
+        page = key
+    elif kind == "raidoff":
+        antiraid.stop(core, chat_id)
+        core.audit(chat_id, uid, "антирейд", "режим снят", "chat")
+        page = "raid"
+    elif key in _KIND and _KIND[key][0] == kind:
+        page = _PAGE_OF[key]
+        if kind == "t":
+            value = 0 if core.get(chat_id, key) else 1
+        elif kind == "n":
+            lo, hi = RANGES.get(key, (0, 10**6))
+            value = min(max(core.get(chat_id, key) + int(parts[3]), lo), hi)
+        else:
+            value = parts[3]
+        core.set_setting(chat_id, key, value, uid, "chat")
+        if key == "antiraid" and not value:
+            antiraid.stop(core, chat_id)
     else:
         return await call.answer()
     try:
-        await msg.edit_reply_markup(reply_markup=build_keyboard(core, chat_id))
+        await msg.edit_text(title(page), reply_markup=build_keyboard(core, chat_id, page))
     except Exception:
         pass   # «message is not modified» и подобное
     await call.answer()

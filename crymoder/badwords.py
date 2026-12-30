@@ -33,10 +33,24 @@ def _prep(text: str) -> str:
     return s
 
 
+# три и более одиночных буквы через пробелы или знаки: «х у й», «х.у.й»
+# разделитель один и тот же; запятые и переносы строк не считаются, чтобы не ловить списки
+_SPACED = re.compile(r"(?<!\w)[^\W\d_]([ \t.\-_*+|/]{1,3})[^\W\d_](?:\1[^\W\d_])+(?!\w)")
+
+
+def spaced_words(text: str) -> list[str]:
+    """Склеенные «разреженные» слова и все их окончания (чтобы «а х у й» тоже ловилось)."""
+    out = []
+    for m in _SPACED.finditer(_prep(text)):
+        word = "".join(c for c in m.group(0) if c.isalpha())
+        out.extend(word[i:] for i in range(len(word) - 2))
+    return out
+
+
 def tokens(text: str) -> list[str]:
     """Слова текста в нормальной форме для поиска по общей базе."""
     out = []
-    for tok in _TOKEN.findall(_prep(text)):
+    for tok in (*_TOKEN.findall(_prep(text)), *spaced_words(text)):
         if _CYR.search(tok) and (_LAT.search(tok) or "0" in tok):   # подмена букв латиницей / нулём
             tok = tok.translate(_LAT_TO_CYR)
         if _LAT.search(tok) and not _CYR.search(tok):      # чисто латинское слово — не наша зона
@@ -64,7 +78,10 @@ def find_global(text: str, extra=(), allow=()) -> str | None:
 def find_bad_word(text: str, words: list[str]) -> str | None:
     """Слова чата: целое слово, а при «*» на конце — по началу слова."""
     low = _prep(text)
+    glued = spaced_words(text)
     for w in words:
+        if any(_hit(t, w) for t in glued):
+            return w
         if w.endswith("*"):
             stem = w[:-1]
             if stem and re.search(rf"(?<!\w){re.escape(stem)}\w*", low):

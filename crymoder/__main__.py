@@ -9,6 +9,8 @@ import signal
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BotCommand
 
 from . import __version__
 from .config import load_config
@@ -17,6 +19,12 @@ from .db import DB
 from .handlers import captcha
 from .handlers.events import build_dispatcher, maintenance_loop
 from .utils import set_tz
+
+
+SLASH_MENU = (
+    ("help", "Помощь"), ("settings", "Настройки чата"), ("warn", "Предупреждение"), ("unwarn", "Снять варн"),
+    ("warns", "Мои варны"), ("mute", "Мут"), ("unmute", "Снять мут"), ("ban", "Бан"), ("unban", "Разбан"),
+    ("kick", "Кик"), ("del", "Удалить сообщения"), ("report", "Пожаловаться"), ("id", "Мой ID"))
 
 
 def _make_server(app, host: str, port: int):
@@ -55,6 +63,10 @@ async def main() -> None:
                     "затем удалите бота из групп и добавьте заново (или сделайте его админом).")
 
     await captcha.restore(bot, core)
+    try:                                              # подсказки команд при вводе «/»
+        await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in SLASH_MENU])
+    except TelegramAPIError as exc:
+        log.warning("Не удалось обновить меню команд: %s", exc)
     await bot.delete_webhook(drop_pending_updates=True)
 
     # SIGINT / SIGTERM (Ctrl+C, docker stop) обрабатываем сами — один раз для бота и панели

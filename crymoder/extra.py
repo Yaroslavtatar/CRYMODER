@@ -321,7 +321,50 @@ async def h_report(ctx: Ctx):
                             (ctx.chat_id, ctx.uid, r.from_user.id, r.message_id, reason, now()))
     staff = [s["user_id"] for s in ctx.core.staff(ctx.chat_id) if s["user_id"] != ctx.core.me_id][:10]
     await ctx.reply(f"🚨 Репорт №{i} принят. Модераторы уведомлены."
-                    + ("\n" + " ".join(ctx.core.m(u) for u in staff) if staff else ""))
+                    + ("\n" + " ".join(ctx.core.m(u) for u in staff) if staff else ""),
+                    markup=_report_kb(i))
+
+
+def _report_kb(i: int):
+    return _kb([("🗑 Удалить", f"rp:del:{i}"), ("🔇 Мут", f"rp:mute:{i}")],
+               [("⛔ Бан", f"rp:ban:{i}"), ("✖️ Отклонить", f"rp:no:{i}")])
+
+
+_REPORT_ACCESS = {"del": "-смс", "mute": "мут", "ban": "бан", "no": "репорт закрыть"}
+
+
+@router.callback_query(F.data.startswith("rp:"))
+async def on_report_button(call: CallbackQuery, core: Core):
+    msg = call.message
+    if not msg:
+        return await call.answer()
+    _, action, num = call.data.split(":")
+    chat_id, uid = msg.chat.id, call.from_user.id
+    if action not in _REPORT_ACCESS or not core.has_access(chat_id, uid, _REPORT_ACCESS[action]):
+        return await call.answer("Недостаточно прав.", show_alert=True)
+    row = core.db.one("SELECT * FROM reports WHERE id=? AND chat_id=?", (int(num), chat_id))
+    if not row or row["closed"]:
+        await call.answer("Репорт уже закрыт.")
+        return await core._tg(msg.edit_reply_markup(reply_markup=None))
+    core.reg_user(call.from_user)
+    if action == "del":
+        ok, _ = await core._tg(call.bot.delete_message(chat_id, row["message_id"]))
+        if ok:
+            core.audit(chat_id, uid, "репорт: удалить", num, "chat")
+        return await call.answer("Сообщение удалено." if ok else "Не удалось удалить.", show_alert=not ok)
+    if action == "no":
+        verdict = "отклонён"
+    else:
+        punish = core.mute if action == "mute" else core.ban
+        r = await punish(chat_id, row["target_id"], uid, None, f"репорт №{num}", "chat")
+        if not r.ok:
+            return await call.answer("Не удалось: проверьте права бота и ранг нарушителя.", show_alert=True)
+        verdict = "мут" if action == "mute" else "бан"
+        await core._tg(call.bot.send_message(chat_id, r.text))
+    core.db.execute("UPDATE reports SET closed=1, closed_by=? WHERE id=?", (uid, int(num)))
+    core.audit(chat_id, uid, "репорт закрыт", f"{num}: {verdict}", "chat")
+    await call.answer("Готово.")
+    await core._tg(msg.edit_text(f"✅ Репорт №{num}: {verdict} — {core.m(uid)}"))
 
 
 @cmd("репорты", "Открытые репорты", "Репорты", 1, ["репорты"])

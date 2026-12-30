@@ -490,7 +490,7 @@ async clean(v){
 },
 async settings(v){
   const d=await api(`/chats/${S.chat}/settings`),by={};d.forEach(s=>by[s.key]=s);
-  const G=[["Автомодерация",["antiflood","flood_limit","flood_window","antilink","antiinvite","badwords","global_badwords"]],["Капча",["captcha","captcha_timeout"]],
+  const G=[["Автомодерация",["antiflood","flood_limit","flood_window","antilink","antiinvite","antiforward","badwords","global_badwords"]],["Капча",["captcha","captcha_type","captcha_timeout"]],["Защита от спама и рейдов",["antiraid","antiraid_joins","antiraid_action","antiraid_calm"]],
    ["Предупреждения и наказания",["warn_limit","warn_action","warn_mute_secs","warn_ban_secs","warn_ttl_secs","mute_default_secs","ban_default_secs"]],
    ["Защита чата",["allow_chats","allow_sites","allow_tags","allow_channels","allow_bots","invites_limit","auto_requests"]],
    ["Автокик",["autokick_n","autokick_window","autokick_action","autokick_silent_secs"]],

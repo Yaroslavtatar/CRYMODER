@@ -12,8 +12,9 @@ from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Mes
 from .. import commands, extra, marriage
 from ..config import Config
 from ..core import Core
+from ..links import allowed_for, link_allowed
 from ..utils import now, today_str
-from . import automod, captcha, settings
+from . import antiraid, automod, captcha, settings
 
 log = logging.getLogger("crymoder.events")
 router = Router(name="events")
@@ -65,7 +66,7 @@ def link_violation(core: Core, msg) -> str:
     chat = msg.chat.id
     text = msg.text or msg.caption or ""
     ents = msg.entities or msg.caption_entities or []
-    allowed = [r["link"] for r in core.db.query("SELECT link FROM allowed_links WHERE chat_id=?", (chat,))]
+    allowed = allowed_for(core, chat)
     found = []
     for e in ents:
         if e.type == "url":
@@ -77,7 +78,7 @@ def link_violation(core: Core, msg) -> str:
     for raw in found:
         low = raw.lower().rstrip("/")
         bare = re.sub(r"^https?://", "", low)
-        if any(bare.startswith(re.sub(r"^https?://", "", a)) for a in allowed):
+        if link_allowed(raw, allowed):
             continue
         if low.startswith("@"):
             kind = "tags"
@@ -112,6 +113,14 @@ async def enforce(core: Core, bot: Bot, msg) -> bool:
 
 
 # ---------------------------------------------------------------- события
+@router.edited_message(F.chat.type.in_({"group", "supergroup"}))
+async def on_group_edit(msg: Message, bot: Bot, core: Core):
+    """Правка проверяется теми же фильтрами: команды не выполняются, статистика и антифлуд не считаются."""
+    if await enforce(core, bot, msg):
+        return
+    await automod.check(core, bot, msg, edited=True)
+
+
 @router.message(F.chat.type.in_({"group", "supergroup"}))
 async def on_group_message(msg: Message, bot: Bot, core: Core):
     # служебные «вошёл / вышел»: не статистика и не команды
@@ -197,6 +206,14 @@ async def on_join(core: Core, bot: Bot, upd, user):
     if core.db.one("SELECT 1 FROM bans WHERE chat_id=? AND user_id=? AND (until=0 OR until>?)", (chat_id, user.id, t)):
         await core.ban(chat_id, user.id, 0, None, "в банлисте", "auto")
         return
+    # одобрение заявки самим ботом — не «приглашение модератором»
+    by_mod = bool(inviter) and inviter != core.me_id and core.rank_of(chat_id, inviter) >= 1
+    trusted = by_mod or core.rank_of(chat_id, user.id) >= 1
+    # антирейд
+    raid = "" if user.is_bot or trusted else await antiraid.on_join(core, bot, chat_id)
+    if raid == "close":
+        await core.kick(chat_id, user.id, 0, "антирейд: вход временно закрыт", "auto")
+        return
     # боты
     if user.is_bot and user.id != core.me_id and inviter and not core.get(chat_id, "allow_bots") \
             and core.rank_of(chat_id, inviter) < 2:
@@ -212,8 +229,11 @@ async def on_join(core: Core, bot: Bot, upd, user):
             if r.ok:
                 await core._tg(bot.send_message(chat_id, "🚫 Превышен лимит приглашений. " + r.text))
     # капча новичкам (не ботам и не модераторам)
-    if not user.is_bot and core.get(chat_id, "captcha") and core.rank_of(chat_id, user.id) < 1:
-        await captcha.start(core, bot, chat_id, user)
+    if not user.is_bot and (raid or core.get(chat_id, "captcha")) and core.rank_of(chat_id, user.id) < 1:
+        kind = core.get(chat_id, "captcha_type")
+        if raid and kind == "button":
+            kind = "math"
+        await captcha.start(core, bot, chat_id, user, kind, strict=bool(raid))
     if core.get(chat_id, "show_joins") and not user.is_bot:
         await core._tg(bot.send_message(chat_id, f"➕ {core.m(user.id)} вошёл(а) в чат."))
     tpl = core.get(chat_id, "greeting")
@@ -251,6 +271,8 @@ async def on_join_request(req: ChatJoinRequest, core: Core):
     if not core.get(chat_id, "auto_requests"):
         return
     core.reg_user(req.from_user)
+    if antiraid.touch(core, chat_id) and core.get(chat_id, "antiraid_action") == "close":
+        return                       # во время рейда заявки ждут решения админов
     g = core.db.scalar("SELECT grid_id FROM chats WHERE chat_id=?", (chat_id,))
     banned = core.db.one("SELECT 1 FROM bans WHERE chat_id=? AND user_id=?", (chat_id, req.from_user.id)) or \
         (g and core.db.one("SELECT 1 FROM gbans WHERE grid_id=? AND user_id=?", (g, req.from_user.id)))
@@ -273,6 +295,7 @@ async def maintenance_loop(core: Core, bot: Bot):
             await asyncio.sleep(10)
             await extra.fire_timers(core, bot)       # таймеры модуля «Таймеры»
             tick += 1
+            await antiraid.expire(core, bot)        # режим рейда снимается после тишины
             if tick % 3 == 0:
                 core.maintenance()
                 marriage.cleanup()
@@ -293,5 +316,5 @@ async def maintenance_loop(core: Core, bot: Bot):
 def build_dispatcher(core: Core, config: Config | None = None) -> Dispatcher:
     """Один диспетчер на всё: настройки и капча (callback-кнопки), затем общий конвейер событий."""
     dp = Dispatcher(core=core, config=config)
-    dp.include_routers(settings.router, captcha.router, marriage.router, extra.router, router)
+    dp.include_routers(settings.router, captcha.router, antiraid.router, marriage.router, extra.router, router)
     return dp
