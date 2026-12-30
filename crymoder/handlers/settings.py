@@ -16,16 +16,25 @@ TOGGLES = [
     ("antiinvite", "Запрет инвайт-ссылок"),
     ("badwords", "Фильтр слов"),
     ("global_badwords", "Общая база слов"),
+    ("antiforward", "Запрет пересылок из каналов"),
     ("captcha", "Капча новичкам"),
+    ("cas", "База спамеров CAS"),
+    ("antiraid", "Антирейд"),
     ("delete_service", "Удалять служебные сообщения"),
 ]
 NUMBERS = [
     ("warn_limit", "Варнов до наказания", 1),
     ("flood_limit", "Флуд: сообщений", 1),
     ("captcha_timeout", "Время на капчу, с", 30),
+    ("antiraid_joins", "Рейд: входов в минуту", 1),
 ]
 _ACTION_ORDER = ["mute", "ban", "kick"]
 _ACTION_NAMES = {"mute": "мут", "ban": "бан", "kick": "кик"}
+CHOICES = [
+    ("captcha_type", "Капча", {"button": "кнопка", "math": "пример", "emoji": "эмодзи"}),
+    ("antiraid_action", "При рейде", {"captcha": "сложная капча", "close": "не пускать"}),
+]
+_CHOICES = {k: list(names) for k, _, names in CHOICES}
 _KEYS = {k for k, _ in TOGGLES} | {k for k, _, _ in NUMBERS}
 
 
@@ -50,6 +59,9 @@ def build_keyboard(core: Core, chat_id: int) -> InlineKeyboardMarkup:
         ])
     rows.append([InlineKeyboardButton(text=f"При лимите варнов: {_action_label(core, chat_id)}",
                                       callback_data="set:c:warn_action")])
+    for key, title, names in CHOICES:
+        cur = core.get(chat_id, key)
+        rows.append([InlineKeyboardButton(text=f"{title}: {names.get(cur, cur)}", callback_data=f"set:c:{key}")])
     rows.append([InlineKeyboardButton(text="Закрыть", callback_data="set:close")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -84,6 +96,10 @@ async def on_setting(call: CallbackQuery, core: Core):
         cur = core.get(chat_id, "warn_action")
         nxt = _ACTION_ORDER[(_ACTION_ORDER.index(cur) + 1) % len(_ACTION_ORDER)] if cur in _ACTION_ORDER else "mute"
         core.set_setting(chat_id, "warn_action", nxt, call.from_user.id, "chat")
+    elif kind == "c" and key in _CHOICES:
+        order, cur = _CHOICES[key], core.get(chat_id, key)
+        nxt = order[(order.index(cur) + 1) % len(order)] if cur in order else order[0]
+        core.set_setting(chat_id, key, nxt, call.from_user.id, "chat")
     else:
         return await call.answer()
     try:

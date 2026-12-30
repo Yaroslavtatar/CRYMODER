@@ -58,6 +58,14 @@ SETTINGS = {
     "global_badwords": ("bool", 1, "Автомодерация: общая база запрещённых слов сервера"),
     "captcha": ("bool", 1, "Капча для новых участников"),
     "captcha_timeout": ("int", 120, "Капча: время на прохождение, секунд"),
+    "captcha_type": ("choice:button,math,emoji", "math", "Капча: вид (button — кнопка, math — пример, emoji — эмодзи)"),
+    "antiforward": ("bool", 0, "Автомодерация: удалять пересылки из чужих каналов"),
+    "cas": ("bool", 0, "Банить вошедших из базы спамеров CAS (нужен CAS_API_KEY на сервере)"),
+    "antiraid": ("bool", 0, "Антирейд: реагировать на массовый вход"),
+    "antiraid_joins": ("int", 10, "Антирейд: входов за минуту"),
+    "antiraid_action": ("choice:captcha,close", "captcha",
+                        "Антирейд: действие (captcha — сложная капча, close — не пускать новых)"),
+    "antiraid_minutes": ("int", 10, "Антирейд: длительность режима, минут"),
     "delete_service": ("bool", 0, "Удалять служебные сообщения о входе и выходе"),
     # браки
     "marriage_divorce_mode": ("choice:off,one,two", "off",
@@ -71,7 +79,8 @@ for _m in modules.MODULES.values():
     SETTINGS[modules.setting_key(_m.code)] = ("bool", int(_m.default), f"Модуль «{_m.title}»")
 
 # допустимые границы числовых настроек: ключ -> (мин, макс)
-RANGES = {"marriage_kids_max": (1, 20), "warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600)}
+RANGES = {"marriage_kids_max": (1, 20), "warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600),
+          "antiraid_joins": (3, 100), "antiraid_minutes": (1, 1440)}
 
 
 @dataclass
@@ -735,6 +744,8 @@ class Core:
         if not ok:
             return ERR(f"Telegram отказал: {esc(err)}")
         self.db.execute("DELETE FROM bans WHERE chat_id=? AND user_id=?", (chat_id, target))
+        if by:
+            self.db.execute("INSERT OR IGNORE INTO cas_exempt(chat_id,user_id) VALUES(?,?)", (chat_id, target))
         self.audit(chat_id, by, "разбан", str(target), source)
         return OK(f"✅ {self.m(target)} разблокирован.")
 
@@ -1175,10 +1186,19 @@ class Core:
         self.audit(chat_id, by, "модуль", f"{code}: {'вкл' if on else 'выкл'}", source)
         return OK(f"Модуль «{esc(m.title)}» {'включён' if on else 'выключен'}.")
 
+    def cas_exempt(self, chat_id: int, user_id: int) -> bool:
+        """Разбаненных вручную по базе CAS повторно не баним."""
+        return bool(self.db.one("SELECT 1 FROM cas_exempt WHERE chat_id=? AND user_id=?", (chat_id, user_id)))
+
     # ---------- капча ----------
-    def captcha_add(self, chat_id: int, user_id: int, message_id: int, expires_at: int) -> None:
-        self.db.execute("INSERT OR REPLACE INTO captcha(chat_id,user_id,message_id,expires_at) VALUES(?,?,?,?)",
-                        (chat_id, user_id, message_id, expires_at))
+    def captcha_add(self, chat_id: int, user_id: int, message_id: int, expires_at: int, answer: str = "") -> None:
+        self.db.execute("INSERT OR REPLACE INTO captcha(chat_id,user_id,message_id,expires_at,answer,tries)"
+                        " VALUES(?,?,?,?,?,0)", (chat_id, user_id, message_id, expires_at, answer))
+
+    def captcha_fail(self, chat_id: int, user_id: int) -> int:
+        """Засчитывает неверный ответ; возвращает число ошибок."""
+        self.db.execute("UPDATE captcha SET tries=tries+1 WHERE chat_id=? AND user_id=?", (chat_id, user_id))
+        return self.db.scalar("SELECT tries FROM captcha WHERE chat_id=? AND user_id=?", (chat_id, user_id), 0)
 
     def captcha_get(self, chat_id: int, user_id: int):
         return self.db.one("SELECT * FROM captcha WHERE chat_id=? AND user_id=?", (chat_id, user_id))

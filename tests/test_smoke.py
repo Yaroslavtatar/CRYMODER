@@ -165,6 +165,7 @@ async def scenario():
     await feed(cb2)
     assert core.captcha_get(CHAT, NEWBIE), "чужое нажатие не должно проходить капчу"
     cb2["callback_query"]["from"]["id"] = NEWBIE
+    cb2["callback_query"]["data"] = f"cap:{NEWBIE}:{core.captcha_get(CHAT, NEWBIE)['answer']}"
     cb2["update_id"] = 6002
     sess.calls.clear()
     await feed(cb2)
