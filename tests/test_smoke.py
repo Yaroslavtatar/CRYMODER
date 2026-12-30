@@ -137,7 +137,7 @@ async def scenario():
     await feed(upd(ADMIN, "/settings"))
     assert "SendMessage" in sess.names()
     sent = [c for c in sess.calls if isinstance(c, SendMessage)][0]
-    assert sent.reply_markup and len(sent.reply_markup.inline_keyboard) >= 10
+    assert sent.reply_markup and len(sent.reply_markup.inline_keyboard) >= 4       # разделы меню
     cb = {"update_id": 5000, "callback_query": {
         "id": "1", "chat_instance": "c", "data": "set:t:antilink",
         "from": {"id": ADMIN, "is_bot": False, "first_name": "a"},

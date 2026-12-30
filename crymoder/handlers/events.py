@@ -9,7 +9,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
 
-from .. import cas, commands, extra, marriage
+from .. import commands, extra, marriage
 from ..config import Config
 from ..core import Core
 from ..links import allowed_for, link_allowed
@@ -206,14 +206,9 @@ async def on_join(core: Core, bot: Bot, upd, user):
     if core.db.one("SELECT 1 FROM bans WHERE chat_id=? AND user_id=? AND (until=0 OR until>?)", (chat_id, user.id, t)):
         await core.ban(chat_id, user.id, 0, None, "в банлисте", "auto")
         return
-    # база спамеров CAS (приглашённых модератором не проверяем — так можно вернуть человека после ложного бана)
     # одобрение заявки самим ботом — не «приглашение модератором»
     by_mod = bool(inviter) and inviter != core.me_id and core.rank_of(chat_id, inviter) >= 1
     trusted = by_mod or core.rank_of(chat_id, user.id) >= 1
-    if not user.is_bot and not trusted and core.get(chat_id, "cas") \
-            and not core.cas_exempt(chat_id, user.id) and await cas.check(core, user.id):
-        await core.ban(chat_id, user.id, 0, None, "в базе спамеров CAS", "auto")
-        return
     # антирейд
     raid = "" if user.is_bot or trusted else await antiraid.on_join(core, bot, chat_id)
     if raid == "close":
@@ -276,12 +271,8 @@ async def on_join_request(req: ChatJoinRequest, core: Core):
     if not core.get(chat_id, "auto_requests"):
         return
     core.reg_user(req.from_user)
-    if core.get(chat_id, "antiraid") and antiraid.active(chat_id) and core.get(chat_id, "antiraid_action") == "close":
+    if antiraid.touch(core, chat_id) and core.get(chat_id, "antiraid_action") == "close":
         return                       # во время рейда заявки ждут решения админов
-    if core.get(chat_id, "cas") and not core.cas_exempt(chat_id, req.from_user.id) \
-            and await cas.check(core, req.from_user.id):
-        await core._tg(req.bot.decline_chat_join_request(chat_id, req.from_user.id))
-        return
     g = core.db.scalar("SELECT grid_id FROM chats WHERE chat_id=?", (chat_id,))
     banned = core.db.one("SELECT 1 FROM bans WHERE chat_id=? AND user_id=?", (chat_id, req.from_user.id)) or \
         (g and core.db.one("SELECT 1 FROM gbans WHERE grid_id=? AND user_id=?", (g, req.from_user.id)))
@@ -304,6 +295,7 @@ async def maintenance_loop(core: Core, bot: Bot):
             await asyncio.sleep(10)
             await extra.fire_timers(core, bot)       # таймеры модуля «Таймеры»
             tick += 1
+            await antiraid.expire(core, bot)        # режим рейда снимается после тишины
             if tick % 3 == 0:
                 core.maintenance()
                 marriage.cleanup()

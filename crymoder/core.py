@@ -60,12 +60,11 @@ SETTINGS = {
     "captcha_timeout": ("int", 120, "Капча: время на прохождение, секунд"),
     "captcha_type": ("choice:button,math,emoji", "math", "Капча: вид (button — кнопка, math — пример, emoji — эмодзи)"),
     "antiforward": ("bool", 0, "Автомодерация: удалять пересылки из чужих каналов"),
-    "cas": ("bool", 0, "Банить вошедших из базы спамеров CAS (нужен CAS_API_KEY на сервере)"),
     "antiraid": ("bool", 0, "Антирейд: реагировать на массовый вход"),
     "antiraid_joins": ("int", 10, "Антирейд: входов за минуту"),
     "antiraid_action": ("choice:captcha,close", "captcha",
                         "Антирейд: действие (captcha — сложная капча, close — не пускать новых)"),
-    "antiraid_minutes": ("int", 10, "Антирейд: длительность режима, минут"),
+    "antiraid_calm": ("int", 5, "Антирейд: снимать после тишины, минут"),
     "delete_service": ("bool", 0, "Удалять служебные сообщения о входе и выходе"),
     # браки
     "marriage_divorce_mode": ("choice:off,one,two", "off",
@@ -80,7 +79,7 @@ for _m in modules.MODULES.values():
 
 # допустимые границы числовых настроек: ключ -> (мин, макс)
 RANGES = {"marriage_kids_max": (1, 20), "warn_limit": (1, 50), "flood_limit": (3, 30), "flood_window": (3, 60), "captcha_timeout": (30, 600),
-          "antiraid_joins": (3, 100), "antiraid_minutes": (1, 1440)}
+          "antiraid_joins": (3, 100), "antiraid_calm": (1, 120)}
 
 
 @dataclass
@@ -744,8 +743,6 @@ class Core:
         if not ok:
             return ERR(f"Telegram отказал: {esc(err)}")
         self.db.execute("DELETE FROM bans WHERE chat_id=? AND user_id=?", (chat_id, target))
-        if by:
-            self.db.execute("INSERT OR IGNORE INTO cas_exempt(chat_id,user_id) VALUES(?,?)", (chat_id, target))
         self.audit(chat_id, by, "разбан", str(target), source)
         return OK(f"✅ {self.m(target)} разблокирован.")
 
@@ -1185,10 +1182,6 @@ class Core:
         self.put(chat_id, modules.setting_key(code), int(on))
         self.audit(chat_id, by, "модуль", f"{code}: {'вкл' if on else 'выкл'}", source)
         return OK(f"Модуль «{esc(m.title)}» {'включён' if on else 'выключен'}.")
-
-    def cas_exempt(self, chat_id: int, user_id: int) -> bool:
-        """Разбаненных вручную по базе CAS повторно не баним."""
-        return bool(self.db.one("SELECT 1 FROM cas_exempt WHERE chat_id=? AND user_id=?", (chat_id, user_id)))
 
     # ---------- капча ----------
     def captcha_add(self, chat_id: int, user_id: int, message_id: int, expires_at: int, answer: str = "") -> None:

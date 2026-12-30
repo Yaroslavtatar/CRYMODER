@@ -82,8 +82,7 @@ CREATE TABLE IF NOT EXISTS badwords(
 CREATE TABLE IF NOT EXISTS captcha(
   chat_id INTEGER, user_id INTEGER, message_id INTEGER, expires_at INTEGER,
   answer TEXT DEFAULT '', tries INTEGER DEFAULT 0, PRIMARY KEY(chat_id, user_id));
-CREATE TABLE IF NOT EXISTS cas_exempt(
-  chat_id INTEGER, user_id INTEGER, PRIMARY KEY(chat_id, user_id));
+CREATE TABLE IF NOT EXISTS raids(chat_id INTEGER PRIMARY KEY, until INTEGER);
 CREATE TABLE IF NOT EXISTS panel_admins(
   user_id INTEGER PRIMARY KEY, added_by INTEGER, at INTEGER);
 CREATE TABLE IF NOT EXISTS global_words(

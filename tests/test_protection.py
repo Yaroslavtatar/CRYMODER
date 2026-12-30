@@ -91,18 +91,39 @@ async def scenario(tmp):
     assert core.captcha_get(CHAT, 20) is None and has(BanChatMember)
 
     # антирейд «close»: третий вход за минуту не пускаем
-    antiraid.stop(CHAT)
+    antiraid.stop(core, CHAT)
     core.put(CHAT, "antiraid", 1)
     core.put(CHAT, "antiraid_joins", 3)
     core.put(CHAT, "antiraid_action", "close")
     for n, uid in enumerate((31, 32, 33)):
         await feed(_join(uid, 600 + n))
-    assert antiraid.active(CHAT) and has(BanChatMember) and core.captcha_get(CHAT, 33) is None
+    assert antiraid.active(core, CHAT) and has(BanChatMember) and core.captcha_get(CHAT, 33) is None
     await feed(_press(40, "raid:off", 700))
-    assert antiraid.active(CHAT), "обычный участник не снимает режим"
+    assert antiraid.active(core, CHAT), "обычный участник не снимает режим"
     core.db.execute("INSERT OR REPLACE INTO ranks(chat_id,user_id,rank,appointed_by,at) VALUES(?,?,2,0,0)", (CHAT, ADMIN))
     await feed(_press(ADMIN, "raid:off", 701))
-    assert not antiraid.active(CHAT)
+    assert not antiraid.active(core, CHAT)
+
+    # режим держится, пока идут входы, и снимается после тишины
+    for n, uid in enumerate((34, 35, 36)):
+        await feed(_join(uid, 710 + n))
+    await antiraid.expire(core, bot)
+    assert antiraid.active(core, CHAT)
+    core.db.execute("UPDATE raids SET until=? WHERE chat_id=?", (int(time.time()) - 1, CHAT))
+    await antiraid.expire(core, bot)
+    assert not antiraid.active(core, CHAT) and db.scalar("SELECT COUNT(*) FROM raids") == 0
+
+    # текстовые команды, подсказка при опечатке, меню по разделам
+    await feed(upd(ADMIN, "капча эмодзи"))
+    assert core.get(CHAT, "captcha_type") == "emoji"
+    await feed(upd(ADMIN, "-пересылки"))
+    assert core.get(CHAT, "antiforward") == 1
+    await feed(upd(ADMIN, "!антирей"))
+    assert any("антирейд" in getattr(c, "text", "") for c in sess.calls)
+    await feed(_press(ADMIN, "set:v:captcha_type:math", 720))
+    assert core.get(CHAT, "captcha_type") == "math"
+    await feed(_press(40, "set:v:captcha_type:button", 721))
+    assert core.get(CHAT, "captcha_type") == "math"
 
     # репорт: кнопки только модераторам
     await feed(upd(50, "!репорт спам", reply_to=51))

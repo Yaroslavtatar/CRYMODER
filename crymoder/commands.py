@@ -1,6 +1,7 @@
 """Все команды бота — в стиле Iris и со слеш-алиасами (/warn, /mute, /ban...). Каждая команда — функция
 с декоратором @cmd. Префиксы: «!», «.», «/», «Ирис», «Ириска». Команды модераторов работают и без префикса."""
 import logging
+import difflib
 import re
 import secrets
 
@@ -1548,6 +1549,7 @@ async def h_help(ctx: Ctx):
 # ============================================================ диспетчер
 
 from . import extra, fun, marriage  # noqa: E402,F401  (регистрируют команды модулей; после основных команд)
+from . import protect_cmds  # noqa: E402,F401  (строго последним)
 
 registry.rebuild_index()
 
@@ -1571,6 +1573,26 @@ def unprefixed_ok(c, phrase: str, has_args: bool, args=()) -> bool:
     if c.code == "стата":
         return True
     return c.default_rank >= 1 or not has_args
+
+
+async def _suggest(core: Core, bot, msg, line_norm: str) -> bool:
+    """Опечатка в команде с префиксом: подсказываем похожую (сами не выполняем)."""
+    words = line_norm.split()
+    if not words or len(words[0]) < 3:
+        return False
+    chat_id, uid = msg.chat.id, msg.from_user.id
+    private = msg.chat.type == "private"
+    known = {p: c for p, c in registry.PHRASE_INDEX
+             if (c.pm if private else core.has_access(chat_id, uid, c.code))}
+    for size in (2, 1):
+        if len(words) < size:
+            continue
+        match = difflib.get_close_matches(" ".join(words[:size]), [p for p in known if len(p.split()) == size],
+                                          n=1, cutoff=0.75)
+        if match:
+            await core._tg(msg.reply(f"🤔 Нет такой команды. Возможно: <code>{esc(match[0])}</code>?"))
+            return True
+    return False
 
 
 async def handle_message(core: Core, bot, msg) -> bool:
@@ -1613,7 +1635,10 @@ async def handle_message(core: Core, bot, msg) -> bool:
     c, n = find_command(line_norm)
     if not c:
         if in_group:
-            return await fun.custom_rp(core, bot, msg, lines, first, prefixed)   # свои РП-команды чата
+            if await fun.custom_rp(core, bot, msg, lines, first, prefixed):      # свои РП-команды чата
+                return True
+        if prefixed:
+            return await _suggest(core, bot, msg, line_norm)
         return False
     phrase = " ".join(line_norm.split()[:n])
     if not prefixed and not unprefixed_ok(c, phrase, len(first.split()) > n, first.split()[n:]):

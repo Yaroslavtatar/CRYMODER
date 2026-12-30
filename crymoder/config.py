@@ -53,7 +53,6 @@ class Config:
     web_port: int = 8000
     tz_offset_hours: int = 3
     super_admins: frozenset[int] = frozenset()   # владельцы бота: полный доступ ко всем чатам и панели
-    cas_api_key: str = ""                        # ключ CAS (combot.org → Settings → API key)
 
 
 def load_config() -> Config:
@@ -76,5 +75,4 @@ def load_config() -> Config:
         web_port=_int("WEB_PORT", 8000),
         tz_offset_hours=_int("TZ_OFFSET_HOURS", 3),
         super_admins=owners | _ids("SUPER_ADMINS"),
-        cas_api_key=os.getenv("CAS_API_KEY", "").strip(),
     )
